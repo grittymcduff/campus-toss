@@ -2,7 +2,7 @@
 
 A browser game for one to eight players. Play solo against bots or create a room and share its invite link. Round lengths of 2, 5 (default) and 10 minutes are available to the host. Each game includes a football, laptop, mouse, cricket bat, cover and health pickups.
 
-[Play on the original host](https://campus-toss-bristol.timothy-cronin554517.chatgpt.site/)
+[Play Campus Toss on GitHub Pages](https://grittymcduff.github.io/campus-toss/) · [Play on the original host](https://campus-toss-bristol.timothy-cronin554517.chatgpt.site/)
 
 ## Controls
 
@@ -20,7 +20,7 @@ Run `npm test` to rebuild and exercise room creation, scoring, heart pickups, re
 
 ## GitHub Pages
 
-Choose **Settings → Pages → Deploy from a branch → main → /docs**. The expected URL is https://grittymcduff.github.io/campus-toss/. Run `npm run build` after editing source files and commit the updated docs directory with the source. Do not edit docs directly.
+Choose **Settings → Pages → Deploy from a branch → main → / (root)**. The game URL is https://grittymcduff.github.io/campus-toss/. Run `npm run build` after editing source files and commit the generated index.html and docs directory with the source. Edit the template in public/index.html.
 
 Pages serves the static client. The existing public Campus Toss service handles multiplayer at /sync and shares rooms with the original site. The client selects that service on grittymcduff.github.io. Local development uses the local /sync path. A new domain needs a matching client endpoint and server origin allowlist.
 

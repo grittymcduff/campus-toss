@@ -24,3 +24,5 @@ return new Response(Uint8Array.from(atob(file[1]),c=>c.charCodeAt(0)),{headers:{
 }}`)
 cpSync('public','docs',{recursive:true})
 writeFileSync('docs/.nojekyll','')
+// GitHub Pages serves the main branch root. Keep the room hash on the share URL.
+writeFileSync('index.html',readFileSync('docs/index.html','utf8').replace('<title>', '<base href="./docs/"><title>'))
