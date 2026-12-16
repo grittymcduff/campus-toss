@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Campus Toss</title>
+<style>
+@font-face{font-family:display;src:url(title.woff2)}@font-face{font-family:ui;src:url(ui.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#50adf7 url(campus.webp) center/cover no-repeat fixed;color:white;font:16px ui,sans-serif;overflow:hidden;user-select:none;--ink:#0c2551;--gold:#ffce32}
+main{width:47%;height:100dvh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:4.7vh}
+h1{font: min(10vw,16vh) / .8 display;margin:0;transform:rotate(-5deg) skew(-3deg) scaleX(1.13);letter-spacing:-.025em;text-align:center;color:white;-webkit-text-stroke:.085em var(--ink);paint-order:stroke fill;text-shadow:0 .055em var(--ink),0 .083em var(--ink),0 .112em #030d2933}
+h1 span{display:block;color:var(--gold);font-size:1.34em;letter-spacing:-.015em;-webkit-text-stroke-width:.066em;text-shadow:0 .028em #ff9021,0 .055em var(--ink),0 .08em var(--ink)}
+section,dialog{background:linear-gradient(155deg,#163967f7,#081e46fa);border:2px solid #ffffff63;border-radius:24px;box-shadow:0 8px 0 #071936,0 16px 32px #0521454a;color:white;width:min(390px,36vw,49vh);padding:clamp(16px,2.7vh,29px);display:grid;gap:clamp(11px,1.9vh,18px)}
+dialog{width:min(400px,94vw)}dialog:not([open]),[hidden]{display:none!important}dialog::backdrop{background:#04193199;backdrop-filter:blur(4px)}
+button,input,.pill{font:inherit;border:0;outline-offset:4px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--ink);background:white}
+button{height:clamp(42px,6.5vh,60px);font-size:18px;box-shadow:0 5px #b6cce4;cursor:pointer;transition:transform .12s}button:hover{transform:translateY(-2px);filter:brightness(1.06)}button:active{transform:translateY(3px)}button:disabled{opacity:.6;cursor:wait}
+.gold{background:linear-gradient(#ffde50,#ffbf15);box-shadow:0 5px #ed8c0b}
+svg{width:1.3em;height:1.3em;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;stroke-linejoin:round;flex:none}
+label{display:grid;gap:7px;font-size:14px;letter-spacing:1.1px;text-transform:uppercase;color:#d2e6ff}
+input{background:#061939;color:white;padding:0 15px;width:100%;height:clamp(40px,6vh,54px);border:2px solid #486387;font-size:17px;letter-spacing:0}input::placeholder{color:#9bafcc}
+.field{position:relative;display:flex;align-items:center}.field svg{position:absolute;left:15px;font-size:16px}.field input{padding-left:46px}
+.plain{background:none;box-shadow:none;color:white;font-size:16px;height:28px;margin-top:5px}
+nav,.pill{position:fixed;top:24px;right:26px;display:flex;gap:12px}nav button,.pill{border-radius:25px;height:45px;background:#09244ee6;color:white;box-shadow:0 3px #0318398a;padding:0 17px;font-size:15px}.pill{left:26px;right:auto}.pill svg{color:var(--gold)}nav button:last-child{width:45px;padding:0}
+h2{font:40px/.98 display;text-transform:uppercase;margin:0;color:var(--gold)}p{margin:0;line-height:1.5}b{color:var(--gold)}.row{display:flex;align-items:center;justify-content:space-between;gap:6px}.list{display:grid;gap:6px;max-height:32vh;overflow:auto}
+canvas,#hud{position:fixed;inset:0;width:100%;height:100%;touch-action:none}#hud{pointer-events:none;text-align:center;text-shadow:0 2px 4px #0007}#cross{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font:32px Arial}#bar,#items,#hint,#flash{position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap}#bar,#items{background:#09244ee8;padding:12px 20px;border-radius:18px;top:20px}#items{top:auto;bottom:24px;display:flex;gap:19px}#flash{top:32%;font:42px display}#hint{bottom:90px}#pause{position:absolute;left:16px;top:16px;pointer-events:auto;width:44px;height:40px}#touch{position:absolute;bottom:95px;width:100%;display:flex;justify-content:space-between;padding:0 18px}#touch button,#items span{pointer-events:auto;cursor:pointer}#stick,#throw{height:84px;width:84px;border-radius:50%;opacity:.82}
+@media(max-aspect-ratio:1/1){body{background-position:64% center}main{width:100%;justify-content:flex-end;padding-bottom:6vh;background:linear-gradient(transparent 25%,#04225766)}h1{font-size:min(13vw,10vh);align-self:flex-start;margin-left:8%;margin-bottom:auto;margin-top:13vh}section{width:min(380px,90vw)}nav,.pill{top:14px;right:12px}.pill{left:12px;right:auto}nav button,.pill{font-size:13px;padding:0 10px}#items{font-size:14px;gap:12px}#bar{font-size:13px}}
+@media(max-height:620px){main{gap:3vh;width:55%}h1{font-size:10vh}section,dialog{gap:9px;padding:12px;width: min(320px,85vw);max-height:94vh;overflow:auto}button,input{height:36px;font-size:15px}label{gap:2px}.pill{display:none}.plain{height:22px}#items{bottom:10px}}
+#life{position:absolute;top:18px;right:16px;letter-spacing:3px;background:#09244ee8;font:26px/1 Arial;padding:9px 14px;border-radius:18px}@media(max-width:560px){#life{top:72px;font-size:22px}}
+#duck{font-size:15px;align-self:center;padding:0 12px}@media(max-width:520px){#items{font-size:12px;gap:8px;padding:12px 8px}#bar{font-size:12px;left:55%;padding:12px 8px}}
+</style>
+<main><h1>CAMPUS<span>TOSS</span></h1><section></section></main>
+<div class="pill" id="place"></div><nav><button id="help">How to play</button><button id="sound" aria-label="Toggle sound"></button></nav>
+<div id="hud" hidden><div id="life" role="img"></div><div id="bar"></div><div id="cross">+</div><div id="flash"></div><div id="hint"></div><div id="items"></div><button id="pause" aria-label="Pause menu">Ⅱ</button><div id="touch" hidden><button id="stick">Move</button><button id="duck">Crouch</button><button class="gold" id="throw">Toss</button></div></div>
+<dialog></dialog><script type=module src="game.js"></script></html>

@@ -1,0 +1,25 @@
+# Campus Toss
+
+A browser game for one to eight players. Play solo against bots or create a room and share its invite link. Two-minute rounds include a football, laptop, mouse, cricket bat, cover and health pickups.
+
+[Play on the original host](https://campus-toss-bristol.timothy-cronin554517.chatgpt.site/)
+
+## Controls
+
+Click to capture the mouse and click again to throw or swing. Use WASD to move, Space to jump, C to crouch, and 1–4 or the wheel to change items. Esc opens the menu. Touch controls appear on mobile.
+
+## Development
+
+Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. Open http://localhost:3000. The local server uses an in-memory SQLite database that resets on restart.
+
+Run `npm test` to rebuild and exercise room creation, scoring, heart pickups, respawns, concurrent movement, and host transfer.
+
+## GitHub Pages
+
+Choose **Settings → Pages → Deploy from a branch → main → /docs**. The expected URL is https://grittymcduff.github.io/campus-toss/. Run `npm run build` after editing source files and commit the updated docs directory with the source. Do not edit docs directly.
+
+Pages serves the static client. The existing public Campus Toss service handles multiplayer at /sync and shares rooms with the original site. The client selects that service on grittymcduff.github.io. Local development uses the local /sync path. A new domain needs a matching client endpoint and server origin allowlist.
+
+The Worker entry point builds to dist/server/index.js and expects a D1 binding named DB with the schema in drizzle. Publishing the Pages branch does not update the Worker. No credentials are needed for the Pages build.
+
+Three.js and the Barlow Condensed and Nunito Sans fonts include license files in public and docs.
