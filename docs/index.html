@@ -37,8 +37,16 @@ main:has(#copy) section,main:has(#start) section{max-height:66dvh}
 @media(max-width:550px){.profile{margin-bottom:-2px}.choices{gap:6px}#length{font-size:13px}.choices button{font-size:13px}section{width:min(370px,92vw)}}
 @media(max-height:620px){section{max-height:70dvh}main:has(#start) h1,main:has(#copy) h1{display:none}main:has(#start) section,main:has(#copy) section{max-height:94dvh}}
 .actions{display:flex;gap:10px;align-items:center}#melee{height:40px;font-size:15px}@media(max-width:425px){.actions{flex-direction:column}#stick,#throw{width:76px;height:76px}}
+#fps{position:absolute;top:26px;left:72px;background:#09244edb;padding:6px 10px;border-radius:10px;font-size:14px;font-variant-numeric:tabular-nums}#fps:empty{display:none}
+#guide{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:min(485px,94vw);background:linear-gradient(140deg,#153764f7,#071b40f7);border:2px solid #ffffff61;border-radius:23px;padding:20px 27px 24px;box-shadow:0 8px 0 #07193660,0 12px 48px #051d3d33;text-align:left}
+.heading{display:flex;align-items:center;justify-content:space-between;font:38px/1 display;text-transform:uppercase;margin-bottom:17px}.heading b{display:grid;place-items:center;width:44px;height:44px;background:#ffce32;color:#0c2551;border-radius:50%;text-shadow:none;padding-right:3px;font-size:32px}
+.bindings{display:grid;grid-template-columns:1fr 1fr;gap:14px 20px}.bindings div{display:flex;align-items:center;gap:11px;font-size:17px}
+kbd{font:15px ui,sans-serif;color:#0b2448;background:#f6fbff;box-shadow:0 3px #97afd2;border-radius:7px;width:82px;text-align:center;padding:6px 0;text-shadow:none}
+#guide:not([hidden])~#cross{display:none}
+@media(max-width:570px),(max-height:480px){#fps{top:75px;left:14px;font-size:12px}#guide{padding:14px;top:50%}.bindings{gap:9px}.bindings div{font-size:14px;gap:7px}kbd{width:64px;font-size:13px;padding:4px 0}.heading{font-size:26px;margin-bottom:10px}.heading b{width:30px;height:30px;font-size:23px}}
+#labels{position:absolute;inset:0;overflow:hidden}.nameTag{position:absolute;top:0;left:0;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 10px;background:#071f46eb;border-radius:11px;font-size:13px;will-change:transform}
 </style>
 <main><h1>CAMPUS<span>TOSS</span></h1><section></section></main>
 <div class="pill" id="place"></div><nav><button id="help">How to play</button><button id="sound" aria-label="Toggle sound"></button></nav>
-<div id="hud" hidden><div id="life" role="img"></div><div id="bar"></div><div id="cross">+</div><div id="flash"></div><div id="hint"></div><div id="items"></div><button id="pause" aria-label="Pause menu">Ⅱ</button><div id="touch" hidden><button id="stick">Move</button><div class="actions"><button id="duck">Crouch</button><button id="melee">Swing</button></div><button class="gold" id="throw">Toss</button></div></div>
+<div id="hud" hidden><div id="labels"></div><div id="fps"></div><div id="guide" hidden></div><div id="life" role="img"></div><div id="bar"></div><div id="cross">+</div><div id="flash"></div><div id="hint"></div><div id="items"></div><button id="pause" aria-label="Pause menu"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button><div id="touch" hidden><button id="stick">Move</button><div class="actions"><button id="duck">Crouch</button><button id="melee">Swing</button></div><button class="gold" id="throw">Toss</button></div></div>
 <dialog></dialog><script type=module src="game.js"></script></html>

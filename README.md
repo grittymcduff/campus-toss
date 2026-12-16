@@ -6,7 +6,7 @@ A browser game for one to eight players. Play solo against bots or create a room
 
 ## Controls
 
-Click to capture the mouse and click again to throw or swing. Use WASD to move, Space to jump, C to crouch, and 1–4 or the wheel to change items. Press F or right-click for a close tag with the current item. Esc opens scores and room invites. Touch controls appear on mobile.
+Click to capture the mouse and click again to throw or swing. Use WASD to move, Space to jump, tap Ctrl to toggle crouch, and 1–4 or the wheel to change items. Press F or right-click for a close tag with the current item. Esc opens scores and room invites. Touch controls appear on mobile.
 
 ## Players and reconnects
 
