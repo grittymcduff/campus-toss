@@ -48,7 +48,7 @@ assert.equal(mix[0].players[ids[1]].hp,2)
 assert.equal((await call(0,'leave')).host,ids[1]);console.log('passed')
 let saved=crypto.randomUUID(),other=crypto.randomUUID()
 async function join(i,action,fields={},status=200){
- return call(i,action,{code:'SHIFT',secret:i===0?saved:other,look:[2,3,1,0],...fields},status)
+ return call(i,action,{code:'SHIFT',secret:i===0?saved:other,look:[12,3,1,0,4],...fields},status)
 }
 let first=await join(0,'create')
 assert.equal(first.players[ids[0]].secret,undefined)
@@ -65,7 +65,7 @@ await join(0,'poll',{secret:other,pos:[1,1,1,0,0],pickup:false},403)
 let returned=await join(0,'join')
 let p=returned.players[ids[0]]
 assert.equal(p.score,1);assert.deepEqual(p.pos,[4,1.65,2,0,0]);assert.equal(p.last,1)
-assert.deepEqual(p.look,[2,3,1,0]);assert.equal(returned.end,started.end)
+assert.deepEqual(p.look,[12,3,1,0,4]);assert.equal(returned.end,started.end)
 assert.equal(returned.players[ids[1]].hp,2)
 now+=301000
 let next=await join(0,'start',{minutes:10})

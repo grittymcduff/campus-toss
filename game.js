@@ -1,3 +1,4 @@
+import {makeCrew,pose,profiles,uniform,skinColors} from './crew.js'
 import {damage,heal,fillHearts} from './health.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
@@ -19,22 +20,86 @@ const time=()=>Date.now()+offset
 const player=()=>game.players[id]
 function loadPref(k,fallback){try{return JSON.parse(localStorage.getItem('ct-'+k))??fallback}catch{return fallback}}
 function savePref(k,v){try{localStorage.setItem('ct-'+k,JSON.stringify(v))}catch{}}
-const shirts=['#ff7139','#19bbbc','#b674ef','#ffbe17','#ed4873','#3677ec','#92ce35','#ed76c9']
-const skins=['#ffe0bb','#ffbc80','#e19a63','#a86139','#673d2e']
-let outfit=loadPref('avatar',[1,1,0,1]),minutes=loadPref('minutes',5),secret='',recent=loadPref('recent',null)
+const shirts=uniform,skins=skinColors
+let outfit=loadPref('avatar',profiles[0][2]),minutes=loadPref('minutes',5),secret='',recent=loadPref('recent',null)
 name=loadPref('name','')
 function portrait([c,s,h,g]){
  const hat=['<path d="M23 39Q19 8 52 11Q80 9 77 39L66 28Q43 39 31 29L26 41Z" fill="#47281f"/>','<path d="M22 35Q25 8 50 9Q78 9 78 35Z" fill="'+shirts[c]+'"/><rect x="20" y="30" width="67" height="8" rx="4" fill="#173355"/>','<circle cx="50" cy="17" r="16" fill="#432822"/><path d="M22 39Q20 12 50 14Q81 15 78 39L50 26Z" fill="#432822"/>','<path d="M19 40Q20 10 50 10T81 40" fill="none" stroke="#18305b" stroke-width="6"/><path d="M19 39v15M81 39v15" stroke="'+shirts[c]+'" stroke-width="11"/>'][h]
  return '<svg class="face" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#beeaff"/><path d="M10 100Q12 70 50 70T90 100" fill="'+shirts[c]+'"/><path d="M36 74L50 94L64 74" stroke="#153050" stroke-width="4" fill="none"/><rect x="44" y="88" width="12" height="12" rx="2" fill="white"/><rect x="23" y="17" width="54" height="59" rx="25" fill="'+skins[s]+'"/>'+hat+'<circle cx="38" cy="46" r="3"/><circle cx="62" cy="46" r="3"/><path d="M42 60Q50 67 58 60" stroke="#542922" stroke-width="3" fill="none"/>'+(g?'<g fill="none" stroke="#18223a" stroke-width="3"><rect x="26" y="38" width="21" height="17" rx="6"/><rect x="53" y="38" width="21" height="17" rx="6"/><path d="M47 44h6"/></g>':'')+'</svg>'
 }
+let studioRenderer
 function customize(){
- let draft=[...outfit]
- function show(){
- modal.innerHTML='<h2>Your player</h2>'+portrait(draft)+[shirts,skins,['Hair','Cap','Bun','Headset'],['No glasses','Glasses']].map((opts,i)=>'<div class="choices" role="group" aria-label="'+['Shirt','Skin tone','Style','Glasses'][i]+'">'+opts.map((v,j)=>'<button data-choice="'+i+','+j+'" aria-pressed="'+(draft[i]===j)+'" '+(i<2?'style="background:'+v+'" aria-label="'+(i?'Skin tone '+(j+1):['Orange','Teal','Purple','Gold','Red','Blue','Green','Pink'][j])+'"':'')+'>'+(i<2?'':v)+'</button>').join('')+'</div>').join('')+'<button class="gold" id="saveLook">Save player</button>'
- modal.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{let [i,j]=b.dataset.choice.split(',').map(Number);draft[i]=j;show()})
- $('#saveLook').onclick=()=>{outfit=draft;savePref('avatar',outfit);$('#custom').innerHTML=portrait(outfit)+'Customize';modal.close()}
+ let draft=[...outfit],rig,angle=-.25,last=0,frameId,drag=null,mode=0,nextAction=0
+ if(draft.length===4)draft.push(0)
+ modal.classList.add('studio')
+ popup(`<div class="studioTop"><h2>Choose your player</h2><button aria-label="Close" id="closeStudio">×</button></div>
+ <div class="studioBody"><div class="leftPane">
+ <div id="stage"><div id="model"></div><div class="turnInfo">Drag to rotate</div></div>
+ <div class="choices" id="motion">${['Idle','Run','Duck','Throw'].map((n,i)=>'<button aria-pressed="'+(i===0)+'">'+n+'</button>').join('')}</div>
+ </div><div class="wardrobe">
+ <div id="people">${profiles.map(([n,job,p],i)=>'<button data-role="'+i+'"><span>'+n+'</span><small>'+job+'</small></button>').join('')}</div>
+ <div class="optionLabel">Shirt color</div><div class="choices" id="dyes"></div>
+ <div class="optionLabel">Skin tone</div><div class="choices" id="tones"></div>
+ <div class="choices" id="hair"></div><div class="choices" id="glasses"></div>
+ <button class="gold" id="saveLook">Save player</button>
+ </div></div>`)
+ const mount=$('#model'),stage=$('#stage'),scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,2.36,-.14,.1,16)
+ camera.position.set(0,.23,6);camera.lookAt(0,0,0)
+ scene.add(new T.HemisphereLight(0xf8fcff,0xffdfcd,1.78))
+ const key=new T.DirectionalLight(0xffe6bd,2.13),rim=new T.DirectionalLight(0xc6eaff,2.4)
+ key.position.set(3,5,4);rim.position.set(-3,3,-2);scene.add(key,rim)
+ function close(){modal.close()}
+ $('#closeStudio').onclick=close
+ modal.addEventListener('close',()=>{
+  cancelAnimationFrame(frameId);modal.classList.remove('studio')
+  if(rig)dispose(rig.mesh)
+  studioRenderer?.domElement.remove()
+ },{once:true})
+ try{
+  studioRenderer??=new T.WebGLRenderer({alpha:true,antialias:true})
+  mount.appendChild(studioRenderer.domElement)
+ }catch{mount.textContent='Enable WebGL to see your player.'}
+ const turn=e=>{if(drag!==null){angle+=(e.clientX-drag)*.016;drag=e.clientX}}
+ stage.onpointerdown=e=>{drag=e.clientX;stage.setPointerCapture(e.pointerId)}
+ stage.onpointermove=turn;stage.onlostpointercapture=()=>drag=null
+ function refresh(){
+  if(rig)dispose(rig.mesh)
+  rig=makeCrew(draft,true);scene.add(rig.mesh)
+  modal.querySelectorAll('[data-role]').forEach((b,i)=>b.setAttribute('aria-pressed',i===draft[4]))
+  const opts=[[profiles[draft[4]][2][0],0,1,2,3,4,5,6,7],[0,1,2,3,4],['Hair','Cap','Bun','Headset'],['No glasses','Glasses']]
+  ;['#dyes','#tones','#hair','#glasses'].forEach((key,i)=>{
+   const el=$(key)
+   el.innerHTML=opts[i].map((v,j)=>{
+    const label=i===0?['Uniform','Orange','Teal','Purple','Gold','Red','Blue','Green','Pink'][j]:i===1?'Tone '+(j+1):v
+    const style=i<2?' style="background:'+(i?skins:shirts)[v]+'"':''
+    return '<button title="'+label+'" aria-label="'+label+'" aria-pressed="'+(draft[i]===(i<2?v:j))+'"'+style+'>'+(i>=2?label:'')+'</button>'
+   }).join('')
+   el.querySelectorAll('button').forEach((b,j)=>b.onclick=()=>{draft[i]=i<2?opts[i][j]:j;refresh()})
+  })
  }
- show();modal.showModal()
+ modal.querySelectorAll('[data-role]').forEach((b,i)=>b.onclick=()=>{draft=[...profiles[i][2]];refresh()})
+ $('#motion').querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+  mode=i;nextAction=0
+  $('#motion').querySelectorAll('button').forEach((x,j)=>x.setAttribute('aria-pressed',j===mode))
+ })
+ $('#saveLook').onclick=()=>{outfit=draft;savePref('avatar',outfit);$('#custom').innerHTML=portrait(outfit)+'Customize';close()}
+ refresh()
+ let width=0,height=0
+ function draw(now){
+  frameId=requestAnimationFrame(draw)
+  if(now-last<30||!studioRenderer)return
+  if(width!==mount.clientWidth||height!==mount.clientHeight){
+   width=mount.clientWidth;height=mount.clientHeight
+   if(!width||!height)return
+   camera.right=1.25*width/height;camera.left=-camera.right;camera.updateProjectionMatrix()
+   studioRenderer.setPixelRatio(Math.min(devicePixelRatio,1.5));studioRenderer.setSize(width,height,false)
+  }
+  if(mode===3&&now>nextAction){rig.throwing=.55;nextAction=now+1400}
+  pose(rig,Math.min(.05,(now-last)*.001),now*.001,mode===1?5.8:0,mode===2?1:0)
+  rig.mesh.rotation.y=angle
+  studioRenderer.render(scene,camera);last=now
+ }
+ frameId=requestAnimationFrame(draw)
 }
 function remember(){
  if(!solo&&code){
@@ -64,7 +129,7 @@ function enter(action){
  savePref('name',name);solo=action==='solo';offset=0;seq=0;shots=[];hits=[]
  id=crypto.randomUUID();secret=crypto.randomUUID()
  if(solo){
- game={host:id,players:{[id]:{name,look:outfit,score:0},a:{name:'Sunny',score:0},b:{name:'Chip',score:0},c:{name:'Pip',score:0}},duration:minutes*60000,end:Date.now()+minutes*60000+3000}
+ game={host:id,players:{[id]:{name,look:outfit,score:0},a:{name:'Casey',look:profiles[1][2],score:0},b:{name:'Morgan',look:profiles[2][2],score:0},c:{name:'Sloane',look:profiles[4][2],score:0}},duration:minutes*60000,end:Date.now()+minutes*60000+3000}
  start();return}
  code=action==='join'?$('#code').value.trim().toUpperCase():Array.from(crypto.getRandomValues(new Uint8Array(5)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('')
  if(!/^[A-Z0-9]{5}$/.test(code))return home(true,'Enter the five-character room code.')
@@ -130,7 +195,7 @@ function leave(message='',join=false,dropped=false){
  generation++;busy=false;failures=0;queued='';clearTimeout(timer);stop();game=null;id=crypto.randomUUID();signature='';lastRound=0;invite='';history.replaceState(null,'',location.pathname);home(join,message)
 }
 let renderer,cam,scene,held,world,blocks=[],avatars={},balls=[],effects=[],yaw=0,pitch=0,vy=0,index=0,cool=0,keys={},joy=[0,0],touch=matchMedia('(pointer:coarse)').matches
-const V=T.Vector3,pi=Math.PI,colors=[0xff7139,0x19bbbc,0xb674ef,0xffbe17,0xed4873,0x3677ec,0x92ce35,0xed76c9]
+const V=T.Vector3,up=new T.Vector3(0,1,0),pi=Math.PI,colors=[0xff7139,0x19bbbc,0xb674ef,0xffbe17,0xed4873,0x3677ec,0x92ce35,0xed76c9]
 function mesh(parent,geo,color,x,y,z){
  let o=new T.Mesh(geo,new T.MeshLambertMaterial({color,flatShading:false}));o.position.set(x,y,z);parent.add(o);return o
 }
@@ -465,62 +530,18 @@ function select(k){
  $('#items').childNodes.forEach((s,i)=>s.onclick=()=>select(i))
 }
 function avatar(k,a,i){
- const [shirt,toneIndex,style,glasses]=a.look||[i%8,i%5,i%4,i%2]
- let g=group(scene),c=shirts[shirt],skin=skins[toneIndex],legs=[],arms=[]
- const hair=0x402833
- oval(g,c,0,1.02,0,.39,.475,.295,2)
- box(g,0x213a57,0,.698,0,.56,.15,.39)
- oval(g,skin,0,1.706,.01,.383,.407,.376,3)
- oval(g,hair,0,1.952,-.063,.405,.238,.419,2)
- oval(g,hair,-.135,1.97,.24,.26,.118,.14,2).rotation.z=.26
- if(style===0){
- for(let n=0;n<4;n++)oval(g,hair,-.19+n*.12,2.044-.025*n,.166,.18,.146,.206,1).rotation.z=-.34
- }
- if(style===1){
- oval(g,c,0,2.02,-.04,.438,.21,.446,2)
- oval(g,0x18334c,0,1.974,.335,.41,.04,.296,2)
- }
- if(style===2)oval(g,hair,0,2.172,-.235,.237,.225,.236,2)
- if(style===3)mesh(g,new T.TorusGeometry(.429,.04,8,20,pi),0x243a54,0,1.767,0)
- for(let j of [-1,1]){
- let leg=group(g,j*.166,.7,0);legs.push(leg)
- oval(leg,0x213856,0,-.275,0,.145,.37,.159,1)
- oval(leg,0xf7fbff,0,-.557,.065,.156,.111,.24,1)
- box(leg,0x193450,0,-.633,.068,.262,.05,.35)
- let arm=group(g,.377*j,1.286,0);arms.push(arm)
- oval(arm,c,.044*j,-.129,0,.154,.211,.156,1)
- oval(arm,skin,.067*j,-.36,.061,.114,.21,.13,1)
- oval(arm,skin,.067*j,-.483,.127,.124,.13,.13,1)
- oval(g,skin,.37*j,1.693,0,.075,.105,.076)
- if(style===3)oval(g,c,.43*j,1.724,0,.073,.163,.16,2)
- oval(g,0xfffcf3,.143*j,1.737,.356,.079,.082,.035)
- oval(g,0x372123,.143*j,1.737,.39,.047,.057,.021)
- oval(g,hair,.144*j,1.857,.345,.097,.023,.019).rotation.z=-.17*j
- oval(g,0xffffff,.143*j-.009,1.753,.41,.015)
- if(glasses)mesh(g,new T.TorusGeometry(.116,.022,6,16),0x13243a,.143*j,1.735,.4)
- box(g,0x142c49,.085*j,1.201,.284,.028,.414,.025).rotation.z=j*.29
- }
- oval(g,skin,0,1.661,.384,.047,.047,.054)
- oval(g,0x67292b,0,1.583,.362,.104,.055,.02)
- oval(g,0xfff8ee,0,1.604,.38,.086,.021,.009)
- if(glasses)box(g,0x13243a,0,1.748,.386,.064,.028,.023)
-
- box(g,0xf6f4e7,0,.962,.308,.173,.2,.025)
- box(g,0x1b90a8,0,1.007,.325,.135,.052,.007)
- // Keep each joint movable while batching the stationary parts together.
- for(let limb of [...arms,...legs])combine(limb)
- let body=group(g)
- for(let part of [...g.children])if(part.isMesh)body.add(part)
- combine(body)
+ const rig=makeCrew(a.look||profiles[i%5][2])
+ const g=group(scene);g.add(rig.mesh)
+ g.addEventListener('removed',()=>rig.mesh.skeleton.dispose())
  let shade=mesh(g,new T.CircleGeometry(.54,16),0x173c36,0,.128,0)
  shade.rotation.x=-pi/2;shade.material.transparent=true;shade.material.opacity=.2;shade.material.depthWrite=false
  const tag=document.createElement('div')
  tag.className='nameTag';tag.textContent=a.name;tag.hidden=true
  $('#labels').appendChild(tag)
- let bat=group(arms[0],-.08,-.52,.19)
- bat.visible=false;bat.scale.setScalar(1.45)
+ let bat=group(rig.joints[0].hand,0,-.078,.026)
+ bat.visible=false;bat.scale.setScalar(1.2)
  let prop=item(bat,3);prop.rotation.x=1.38
- return avatars[k]={g,tag,bat,prop,propIndex:3,arms,legs,phase:0,target:new V(),velocity:new V(),last:0,ready:0,duck:0,swing:0}
+ return avatars[k]={g,tag,bat,prop,propIndex:3,rig,travel:new V(),target:new V(),velocity:new V(),last:0,ready:0,duck:0,swing:0}
 }
 let drops=[],spawnPoint,previousHP=3,knockout=0
 function heartPickup(){
@@ -559,7 +580,10 @@ function network(){
  for(let k in avatars)if(!game.players[k]){avatars[k].tag.remove();dispose(avatars[k].g);delete avatars[k]}
  Object.entries(game.players).forEach(([k,a],i)=>{
  if(k===id||!a.pos)return
- let v=avatars[k]||avatar(k,a,i)
+ if(avatars[k]&&avatars[k].style!==JSON.stringify(a.look)){
+ avatars[k].tag.remove();dispose(avatars[k].g);delete avatars[k]
+ }
+ let v=avatars[k]||avatar(k,a,i);v.style=JSON.stringify(a.look)
  let next=new V(...a.pos)
  v.duck=a.pos[4]||0;next.y-=1.65-.84*v.duck
  let elapsed=solo?1:(a.time-(v.stamp||0))/1000
@@ -569,7 +593,7 @@ function network(){
  if(elapsed>.35||v.velocity.length()>9)v.velocity.set(0,0,0)
  v.target.copy(next);v.stamp=a.time;v.received=performance.now()
  }
- v.g.scale.y=1-v.duck*.49
+ v.height=1-.445*v.duck
  if(!v.ready)v.g.position.copy(v.target)
  v.g.visible=!(a.out>time());v.ready=solo?performance.now()+5000+i*1100:1;v.g.rotation.y=a.pos[3]+pi
  for(let s of a.shots||[])if(s[0]>v.last){
@@ -579,9 +603,9 @@ function network(){
  if(which!==v.propIndex&&which>=0&&which<4){
  dispose(v.prop);v.prop=item(v.bat,which);v.prop.rotation.x=1.38;v.propIndex=which
  }
- v.swing=.36
+ v.rig.swing=.36
  }
- else if(!s[8])launch(s,k)
+ else {v.rig.throwing=.55;if(!s[8])launch(s,k)}
  }
  for(let s of a.shots||[])if(s[8]===id&&s[0]>(v.tagged||0)){v.tagged=s[0];flash(a.name+' tagged you!');tone(180)}
  })
@@ -773,7 +797,7 @@ function swingContact(){
  let best=index===3?2.55:1.89,hit
  for(let [k,v] of Object.entries(avatars)){
  if(!v.g.visible)continue
- let point=v.g.position.clone();point.y+=1.33*v.g.scale.y
+ let point=v.g.position.clone();point.y+=1.33*v.height
  let delta=point.clone().sub(cam.position),dist=delta.length()
  if(dist<best&&delta.normalize().dot(aim)>.48&&clearPath(cam.position,point)){
  best=dist;hit=[k,point]
@@ -813,7 +837,7 @@ function physics(dt){
  for(let [k,v] of Object.entries(avatars)){
  if(!v.g.visible)continue
  let t=v.g.position
- let high=2.16*v.g.scale.y
+ let high=2.16*v.height
  if(p.y<t.y+high+.1&&p.y>t.y-.1&&Math.hypot(p.x-t.x,p.z-t.z)<[.61,.76,.54][b.type]&&clearPath(p,new V(t.x,Math.min(t.y+high,p.y),t.z))){
  tagPlayer(b.n,k,p);return recycle(b)
  }
@@ -866,29 +890,23 @@ function frame(now){
  v.g.visible=!(game.players[k].out>time())
  if(!v.g.visible){v.tag.hidden=true;j++;continue}
  let canThrow=count<=0&&practiceMove(v,j,t,dt)
- if(canThrow&&now>v.ready){v.ready=now+3400+Math.random()*2300+j*600;let p=v.g.position.clone();p.y=1.5;let d=cam.position.clone().sub(p);let len=d.length();d.normalize().multiplyScalar(14);d.y+=len*.25;d.x+=Math.random()*2-1;launch([0,j,...p.toArray(),...d.toArray()],k)}j++
+ if(canThrow&&now>v.ready){v.rig.throwing=.55;v.ready=now+3400+Math.random()*2300+j*600;let p=v.g.position.clone();p.y=1.5;let d=cam.position.clone().sub(p);let len=d.length();d.normalize().multiplyScalar(14);d.y+=len*.25;d.x+=Math.random()*2-1;launch([0,j,...p.toArray(),...d.toArray()],k)}j++
  }
  let goal=v.target
  if(!solo){
  let predicted=v.target.clone().addScaledVector(v.velocity,Math.min(.14,Math.max(0,(now-v.received+ping*.5)/1000)))
  if(!blocked(predicted,.36)&&clearPath(goal,predicted))goal=predicted
  }
- v.g.position.lerp(goal,solo?1:1-Math.exp(-23*dt))
- let stride=solo&&count<=0 ? .6:Math.min(1,v.g.position.distanceTo(goal)*4.6)
- v.phase+=dt*(4+stride*10)
- v.swing=Math.max(0,v.swing-dt);v.bat.visible=v.swing>0
- for(let l=0;l<2;l++){
- let kick=Math.sin(v.phase+l*pi)*.59*stride
- v.legs[l].rotation.x=kick
- v.arms[l].rotation.set(-kick*.81,0,0)
- }
- if(v.swing>0){
- let u=1-v.swing/.36,arc=Math.sin(pi*u)
- v.arms[0].rotation.set(-1.4*arc,0,arc*(2.6*u-.86))
- v.bat.rotation.set(.45*arc,0,-arc*.75)
- }
- const head=v.g.position.clone();head.y+=1.88*v.g.scale.y
- const point=head.clone();point.y+=.48*v.g.scale.y;point.project(cam)
+ const factor=solo?1:1-Math.exp(-23*dt)
+ v.travel.subVectors(goal,v.g.position);v.travel.y=0
+ const speed=dt>0?v.travel.length()*factor/dt:0
+ v.travel.normalize().applyAxisAngle(up,-v.g.rotation.y)
+ v.g.position.lerp(goal,factor)
+ pose(v.rig,dt,t,speed,v.duck,Math.max(0,v.g.position.y),v.travel.x,v.travel.z)
+ v.bat.visible=v.rig.swing>0
+ v.bat.rotation.set(0,.68*Math.sin(pi*v.rig.swing/.36),0)
+ const head=v.g.position.clone();head.y+=1.88*v.height
+ const point=head.clone();point.y+=.48*v.height;point.project(cam)
  const show=v.g.visible&&guide.hidden&&point.z>0&&point.z<1&&Math.abs(point.x)<1&&Math.abs(point.y)<1&&clearPath(cam.position,head)
  if(v.tag.hidden===show)v.tag.hidden=!show
  if(show){

@@ -41,7 +41,7 @@ export async function sync(req,db){
  const stale=Object.keys(p).find(k=>!active(k))
  if(stale)delete p[stale]
  }
- const style=Array.isArray(look)&&look.length===4&&look.every((v,i)=>Number.isInteger(v)&&v>=0&&v<[8,5,4,2][i])?look:null
+ const style=Array.isArray(look)&&[4,5].includes(look.length)&&look.every((v,i)=>Number.isInteger(v)&&v>=0&&v<[13,5,4,2,5][i])?look:null
  if(!p[id]&&action!=='leave'){
  if(Object.keys(p).length>=8)return send('Room full',409)
  p[id]={secret,look:style,name:String(name).slice(0,16),hp:3,out:0,score:0,time:now,shots:[]}

@@ -27,3 +27,11 @@ Pages serves the static client. The existing public Campus Toss service handles 
 The Worker entry point builds to dist/server/index.js and expects a D1 binding named DB with the schema in drizzle. Publishing the Pages branch does not update the Worker. No credentials are needed for the Pages build.
 
 Three.js and the Barlow Condensed and Nunito Sans fonts include license files in public and docs.
+
+## Campus crew
+
+Open **Customize** on the home screen. Select Alex, Casey, Morgan, Rico or Sloane, drag to rotate and try the pose buttons. Save your choices on the device before entering a room.
+
+[Download all five animated GLBs](models/campus-toss-crew.zip). Each character has a 15-bone skeleton, vertex colors and seven clips named Idle, Walk, Run, Crouch, Jump, Throw and Swing. Models face +Z, use Y up and stand in metre units. Locomotion plays in place so the game can control movement and jump height.
+
+The game builds its meshes from crew.js and blends joint motion in real time. Players never need to download the GLBs. Run `npm run models` to regenerate the detailed models and check them with GLTFLoader. Refresh the bundle with `zip -j models/campus-toss-crew.zip models/*.glb`.

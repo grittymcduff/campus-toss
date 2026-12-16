@@ -45,6 +45,36 @@ kbd{font:15px ui,sans-serif;color:#0b2448;background:#f6fbff;box-shadow:0 3px #9
 #guide:not([hidden])~#cross{display:none}
 @media(max-width:570px),(max-height:480px){#fps{top:75px;left:14px;font-size:12px}#guide{padding:14px;top:50%}.bindings{gap:9px}.bindings div{font-size:14px;gap:7px}kbd{width:64px;font-size:13px;padding:4px 0}.heading{font-size:26px;margin-bottom:10px}.heading b{width:30px;height:30px;font-size:23px}}
 #labels{position:absolute;inset:0;overflow:hidden}.nameTag{position:absolute;top:0;left:0;max-width:145px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 10px;background:#071f46eb;border-radius:11px;font-size:13px;will-change:transform}
+.studio{width:min(810px,96vw);max-width:96vw;gap:16px;padding:22px;background:linear-gradient(130deg,#153967,#081e42)}
+.studioTop,.studioBody,.wardrobe,.leftPane{display:flex;gap:15px}
+.studioTop{align-items:center;justify-content:space-between}
+.studioTop h2{font-size:clamp(27px,4vw,38px)}
+#closeStudio{width:35px;height:35px;box-shadow:none;background:#ffffff1c;color:white;border-radius:50%;font:26px/1 Arial}
+.leftPane,.wardrobe{flex-direction:column;min-width:0;gap:12px}
+.leftPane{flex:1}.wardrobe{flex:1.15;padding:3px 4px 6px}
+#stage{position:relative;flex:1;min-height:300px;cursor:grab;touch-action:none;background:radial-gradient(ellipse at 50% 80%,#effaff,#9fdaff 65%,#60acfa);border-radius:17px;overflow:hidden}
+#stage:active{cursor:grabbing}
+#stage:before{content:"";position:absolute;bottom:12%;width:58%;left:21%;height:5%;background:#17517a5e;filter:blur(6px);border-radius:50%}
+#model{position:absolute;inset:0 0 27px}#model canvas{position:absolute;width:100%;height:100%}
+.turnInfo{position:absolute;bottom:9px;left:0;width:100%;color:#174575;font-size:13px;text-align:center}
+#people{display:grid;gap:5px}
+#people button{box-shadow:none;justify-content:space-between;gap:4px;padding:0 14px;height:41px;font-size:17px;background:#163c69;color:#fff;border:1px solid #ffffff20}
+#people button small{font:14px ui;color:#badaff}
+#people button[aria-pressed=true]{background:#ffcf39;color:#102849}
+#people button[aria-pressed=true] small{color:#253e5d}
+.studio .choices{gap:9px}.studio .choices button{height:32px;border-radius:8px}
+.optionLabel{font:13px ui;letter-spacing:1px;color:#c2defd;text-transform:uppercase;margin:2px 0 -6px}
+#dyes button,#tones button{border:1px solid #ffffff38}
+#hair{margin-top:4px}#saveLook{height:46px}
+@media(max-width:690px){
+ .studio{padding:12px;gap:10px;max-height:96dvh}.studioBody{flex-direction:column;gap:7px}
+ .leftPane{flex-direction:row;flex:auto}.wardrobe{gap:9px;flex:auto}
+ #stage{min-height:0;height:clamp(180px,30dvh,285px)}#motion{flex-direction:column;width:80px}
+ #motion button{width:100%}#people{grid-template-columns:repeat(5,1fr)}
+ #people button{padding:0 2px;font-size:13px;justify-content:center;height:35px}#people button small{display:none}
+ #dyes button,#tones button{height:24px}.optionLabel{font-size:12px}.studio .choices{gap:7px}
+ .wardrobe #saveLook{height:38px}
+}
 </style>
 <main><h1>CAMPUS<span>TOSS</span></h1><section></section></main>
 <div class="pill" id="place"></div><nav><button id="help">How to play</button><button id="sound" aria-label="Toggle sound"></button></nav>
