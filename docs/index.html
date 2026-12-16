@@ -22,8 +22,23 @@ canvas,#hud{position:fixed;inset:0;width:100%;height:100%;touch-action:none}#hud
 @media(max-height:620px){main{gap:3vh;width:55%}h1{font-size:10vh}section,dialog{gap:9px;padding:12px;width: min(320px,85vw);max-height:94vh;overflow:auto}button,input{height:36px;font-size:15px}label{gap:2px}.pill{display:none}.plain{height:22px}#items{bottom:10px}}
 #life{position:absolute;top:18px;right:16px;letter-spacing:3px;background:#09244ee8;font:26px/1 Arial;padding:9px 14px;border-radius:18px}@media(max-width:560px){#life{top:72px;font-size:22px}}
 #duck{font-size:15px;align-self:center;padding:0 12px}@media(max-width:520px){#items{font-size:12px;gap:8px;padding:12px 8px}#bar{font-size:12px;left:55%;padding:12px 8px}}
+.profile{margin-bottom:-8px}.face{width:32px;height:32px;border-radius:50%;fill:#16223a;stroke:none;overflow:hidden}
+#custom,.return,.choices button{background:#2b5083;color:white;border-radius:10px;box-shadow:none;font-size:14px;height:36px;padding:0 10px}
+#custom{padding-left:3px;gap:6px;border-radius:22px}
+.return{color:#ffdc58}.who,.choices{display:flex;align-items:center;gap:8px}
+.who .face{height:26px;width:26px}.choices button{flex:1;padding:0 5px;min-width:0}
+.choices button[aria-pressed=true]{outline:3px solid #ffce32;outline-offset:1px}
+dialog>.face{width:112px;height:112px;margin:auto}
+section,dialog{max-height:54dvh;overflow:auto;scrollbar-width:thin}
+dialog{max-height:92dvh}.list{max-height:17dvh;min-height:28px}
+section:has(#start),section:has(#copy){gap:12px;padding:16px}
+main:has(#copy) h1,main:has(#start) h1{font-size:min(7vw,10vh)}
+main:has(#copy) section,main:has(#start) section{max-height:66dvh}
+@media(max-width:550px){.profile{margin-bottom:-2px}.choices{gap:6px}#length{font-size:13px}.choices button{font-size:13px}section{width:min(370px,92vw)}}
+@media(max-height:620px){section{max-height:70dvh}main:has(#start) h1,main:has(#copy) h1{display:none}main:has(#start) section,main:has(#copy) section{max-height:94dvh}}
+.actions{display:flex;gap:10px;align-items:center}#melee{height:40px;font-size:15px}@media(max-width:425px){.actions{flex-direction:column}#stick,#throw{width:76px;height:76px}}
 </style>
 <main><h1>CAMPUS<span>TOSS</span></h1><section></section></main>
 <div class="pill" id="place"></div><nav><button id="help">How to play</button><button id="sound" aria-label="Toggle sound"></button></nav>
-<div id="hud" hidden><div id="life" role="img"></div><div id="bar"></div><div id="cross">+</div><div id="flash"></div><div id="hint"></div><div id="items"></div><button id="pause" aria-label="Pause menu">Ⅱ</button><div id="touch" hidden><button id="stick">Move</button><button id="duck">Crouch</button><button class="gold" id="throw">Toss</button></div></div>
+<div id="hud" hidden><div id="life" role="img"></div><div id="bar"></div><div id="cross">+</div><div id="flash"></div><div id="hint"></div><div id="items"></div><button id="pause" aria-label="Pause menu">Ⅱ</button><div id="touch" hidden><button id="stick">Move</button><div class="actions"><button id="duck">Crouch</button><button id="melee">Swing</button></div><button class="gold" id="throw">Toss</button></div></div>
 <dialog></dialog><script type=module src="game.js"></script></html>

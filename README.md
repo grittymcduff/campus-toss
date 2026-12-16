@@ -1,12 +1,16 @@
 # Campus Toss
 
-A browser game for one to eight players. Play solo against bots or create a room and share its invite link. Two-minute rounds include a football, laptop, mouse, cricket bat, cover and health pickups.
+A browser game for one to eight players. Play solo against bots or create a room and share its invite link. Round lengths of 2, 5 (default) and 10 minutes are available to the host. Each game includes a football, laptop, mouse, cricket bat, cover and health pickups.
 
 [Play on the original host](https://campus-toss-bristol.timothy-cronin554517.chatgpt.site/)
 
 ## Controls
 
-Click to capture the mouse and click again to throw or swing. Use WASD to move, Space to jump, C to crouch, and 1–4 or the wheel to change items. Esc opens the menu. Touch controls appear on mobile.
+Click to capture the mouse and click again to throw or swing. Use WASD to move, Space to jump, C to crouch, and 1–4 or the wheel to change items. Press F or right-click for a close tag with the current item. Esc opens scores and room invites. Touch controls appear on mobile.
+
+## Players and reconnects
+
+Choose Customize beside your name to update your shirt, skin tone, hair or accessories. Your browser saves your choices. Reopen the same room on the same browser and site to recover from a dropped connection. The server reserves your place through the round while the clock keeps running. Leaving explicitly releases your place. Rooms expire after 24 hours without activity.
 
 ## Development
 

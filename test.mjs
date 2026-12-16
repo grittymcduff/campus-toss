@@ -46,3 +46,34 @@ let mix=await Promise.all([call(0,'poll',{...packet,shots:[[5,3,1,2,3,0,0,1]],hi
 assert.deepEqual(mix[0].players[ids[1]].pos,[1,.81,-2,0,1])
 assert.equal(mix[0].players[ids[1]].hp,2)
 assert.equal((await call(0,'leave')).host,ids[1]);console.log('passed')
+let saved=crypto.randomUUID(),other=crypto.randomUUID()
+async function join(i,action,fields={},status=200){
+ return call(i,action,{code:'SHIFT',secret:i===0?saved:other,look:[2,3,1,0],...fields},status)
+}
+let first=await join(0,'create')
+assert.equal(first.players[ids[0]].secret,undefined)
+await join(1,'join')
+let started=await join(0,'start')
+assert.equal(started.end-started.now,303000)
+now+=5000
+await join(0,'poll',{...packet,pos:[4,1.65,2,0,0]})
+now+=25000
+let afterDrop=await join(1,'poll',{pos:[1,1.65,0,0,0],pickup:false})
+assert(!afterDrop.players[ids[0]])
+await join(0,'join',{secret:other},403)
+await join(0,'poll',{secret:other,pos:[1,1,1,0,0],pickup:false},403)
+let returned=await join(0,'join')
+let p=returned.players[ids[0]]
+assert.equal(p.score,1);assert.deepEqual(p.pos,[4,1.65,2,0,0]);assert.equal(p.last,1)
+assert.deepEqual(p.look,[2,3,1,0]);assert.equal(returned.end,started.end)
+assert.equal(returned.players[ids[1]].hp,2)
+now+=301000
+let next=await join(0,'start',{minutes:10})
+assert.equal(next.end-next.now,603000)
+assert.equal(next.players[ids[0]].score,0)
+now+=604000
+let short=await join(0,'start',{minutes:2})
+assert.equal(short.end-short.now,123000)
+now+=86401000
+await join(0,'join',{},404)
+console.log('rejoin, protected identity, state restoration, round settings and expiry passed')
