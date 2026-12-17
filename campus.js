@@ -1,3 +1,4 @@
+import {rooftop,deck} from "./roofs.js"
 // One shared ground atlas. Coordinates use the same metres and axes as player movement.
 export function quad(c,random){
  c.scale(2048/96,2048/96);c.translate(48,48)
@@ -41,7 +42,7 @@ export function quad(c,random){
   }
  }
  rect(road,26.2,0,6.8,32)
- for(let i=-5;i<=5;i++)rect('#fff1c4',26,3*i,5.3,.1)
+ for(let i=-5;i<=5;i++)rect('#fff1c4',25.5,3*i,5.3,.1)
  for(let [r,col] of [[6.75,stone],[6.58,road],[4.38,'#ffd672'],[4.28,road],[4.15,stone],[3.76,'#639c3a']])circle(col,0,20,r)
  // Rotated central plaza with compass inlay.
  c.save();c.rotate(Math.PI/4)
@@ -131,9 +132,9 @@ export function perimeter(B,blocks,label,tree){
   B(0x70849b,x,.012,0,10,.024,18)
   B(0x304865,x,.03,0,3.42,.012,18)
   B(0x304865,x,.04,0,10,.012,3.42)
-  solid(0x263951,x,0,10.8,18.8,4.87,4.55)
-  B(0xfff2dc,x,4.97,0,10.9,.21,18.9)
-  B(0x59738a,x,5.37,0,4.4,.65,6)
+  solid(0x263951,x,0,10.9,18.9,deck,4.55)
+  B(0xfff2dc,x,4.97,0,10.92,.208,18.92)
+  rooftop(B,blocks,x,accent)
   for(const j of [-1,1]){
    B(accent,x+j*1.63,.06,0,.09,.015,18)
    B(accent,x,.06,j*1.63,10,.015,.09)

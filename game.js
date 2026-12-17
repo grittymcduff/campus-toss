@@ -1,3 +1,4 @@
+import {deck,onDeck,nearby,traverse,ladders} from './roofs.js'
 import {perimeter,halfWidth,halfDepth,quad,paintShadows,atmosphere,directory,accents} from './campus.js'
 import {makeCrew,pose,profiles,uniform,skinColors} from './crew.js'
 import {maxHP,power,recovery,damage,heal,fillHearts} from './health.js'
@@ -13,7 +14,7 @@ function tone(f=500,d=.12){if(muted)return;try{audio??=new AudioContext();let o=
 $('#sound').innerHTML=icon('sound')
 $('#sound').onclick=()=>{$('#sound').innerHTML=icon((muted=!muted)?'mute':'sound');tone()}
 function popup(html){modal.innerHTML=html;modal.showModal()}
-$('#help').onclick=()=>popup('<h2>How to play</h2><p>Tag teammates with a toss. Each hit earns one point. Most points when time runs out wins! Start with '+maxHP+' HP. Hearts restore up to '+recovery+' HP. At zero, you respawn after three seconds.</p><p>Run through the east and west halls. Crouch behind the counters for cover.</p><p><b>WASD</b> move · <b>Click</b> to enable mouse look<br><b>Click again</b> throw · <b>Space</b> jump<br><b>1–4</b> or scroll to switch<br><b>Esc</b> game menu</p><p>On touchscreens, drag Move to walk, swipe to aim and tap an item to switch.</p><p>Tap <b>Ctrl</b> to crouch or stand. Release it before pressing W. On touch, tap Crouch. Use <b>F</b>, right-click or tap Swing for a close tag with any item. The cricket bat has extra reach.</p><button class="gold" onclick="this.parentNode.close()">Got it</button>')
+$('#help').onclick=()=>popup('<h2>How to play</h2><p>Tag teammates with a toss. Each hit earns one point. Most points when time runs out wins! Start with '+maxHP+' HP. Hearts restore up to '+recovery+' HP. At zero, you respawn after three seconds.</p><p>Run through the east and west halls. Crouch behind the counters for cover. At either end of each hall, find the yellow ladder and press <b>E</b> or tap the prompt to go up or down.</p><p><b>WASD</b> move · <b>Click</b> to enable mouse look<br><b>Click again</b> throw · <b>Space</b> jump<br><b>1–4</b> or scroll to switch<br><b>Esc</b> game menu</p><p>On touchscreens, drag Move to walk, swipe to aim and tap an item to switch.</p><p>Tap <b>Ctrl</b> to crouch or stand. Release it before pressing W. On touch, tap Crouch. Use <b>F</b>, right-click or tap Swing for a close tag with any item. The cricket bat has extra reach.</p><button class="gold" onclick="this.parentNode.close()">Got it</button>')
 const syncURL=location.hostname==='grittymcduff.github.io'?'https://campus-toss-bristol.timothy-cronin554517.chatgpt.site/sync':'/sync'
 let code='',name='',id=crypto.randomUUID(),game,solo=false,playing=false,paused=false,offset=0,generation=0,busy=false,shots=[],hits=[],lastRound=0,invite=location.hash.slice(1).toUpperCase(),seq=0
 const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -143,7 +144,7 @@ function position(){
  return [...cam.position.toArray(),yaw,duck].map(v=>Math.round(v*1000)/1000)
 }
 function nearHeart(){
- return playing&&player()?.hp<maxHP&&game.hearts?.some(h=>h.ready<=time()&&Math.hypot(cam.position.x-h.x,cam.position.z-h.z)<1.45)
+ return playing&&air<1.5&&player()?.hp<maxHP&&game.hearts?.some(h=>h.ready<=time()&&Math.hypot(cam.position.x-h.x,cam.position.z-h.z)<1.45)
 }
 let timer,queued='',failures=0
 async function sync(action='poll'){
@@ -475,7 +476,7 @@ function init(){
  }
  // Striped employee parking along the glass wing.
  for(let [z,c] of [[-13.5,0x16a4a4],[-10.5,0xf6ede1],[-1.5,0xe25947],[4.5,0x2266aa],[10.5,0xfab339],[13.5,0xeff3f5]]){
- let x=26
+ let x=25.3
  B(c,x,.65,z,4,.68,1.84);B(0x21475b,x+.2,1.17,z,2.35,.56,1.69);B(c,x+.2,1.49,z,2.36,.1,1.74)
  B(0xdee8ee,x-2,.52,z,.12,.16,1.74)
  B(0x173045,x-2,.76,z,.09,.25,1.03)
@@ -530,6 +531,7 @@ function init(){
  }
  }
  }
+ roofCover=blocks.filter(b=>b[5]===deck)
  paintShadows(surfaces.lawn.image.getContext('2d'),blocks,software)
  // Batch nearby geometry together so off-camera wings are culled as units.
  const sectors=new Map()
@@ -629,10 +631,10 @@ function heartPickup(){
 }
 function updateHealth(t){
  let a=player(),now=time()
- if(solo&&game.end-now<=duration())heal(a,game.hearts,cam.position.x,cam.position.z,now)
+ if(solo&&air<1.5&&game.end-now<=duration())heal(a,game.hearts,cam.position.x,cam.position.z,now)
  let out=a.out>now,hp=out?0:a.hp||maxHP
  if(out&&knockout!==a.out){
- knockout=a.out;shooting=contact=false;swing=0;vy=0;cam.position.copy(spawnPoint);air=0;duck=0;crouch=false;$('#duck').textContent='Crouch';pitch=0;yaw=Math.atan2(spawnPoint.x,spawnPoint.z)
+ ride=null;knockout=a.out;shooting=contact=false;swing=0;vy=0;cam.position.copy(spawnPoint);air=0;duck=0;crouch=false;$('#duck').textContent='Crouch';pitch=0;yaw=Math.atan2(spawnPoint.x,spawnPoint.z)
  }
  if(hp>previousHP&&previousHP>0){flash('+'+(hp-previousHP)+' HP');tone(720)}
  if(hp!==previousHP||!$('#life').textContent){
@@ -687,38 +689,69 @@ function network(){
  for(let s of a.shots||[])if(s[8]===id&&s[0]>(v.tagged||0)){v.tagged=s[0];flash(a.name+' tagged you!');tone(180)}
  })
 }
-// A shared distance field routes practice players around buildings and parked cars.
-const stride=halfWidth*2+1
+// Link a second navigation layer to the ground at each ladder.
+const stride=halfWidth*2+1,layer=stride*(halfDepth*2+1)
 let routes,walkable,routeTime=0
-function cell(p){return Math.round(p.z+halfDepth)*stride+Math.round(p.x+halfWidth)}
+const connections=new Map()
+function cell(p,upper=false){
+ return Math.round(p.z+halfDepth)*stride+Math.round(p.x+halfWidth)+(upper?layer:0)
+}
+function neighbors(k){
+ const list=[k-stride,k+stride,k-1,k+1]
+ if(connections.has(k))list.push(connections.get(k).next)
+ return list
+}
 function routeMap(){
- if(!walkable)walkable=Array.from({length:stride*(halfDepth*2+1)},(_,i)=>!blocked(new V(i%stride-halfWidth,0,Math.floor(i/stride)-halfDepth),.54))
+ if(!walkable){
+ walkable=Array.from({length:layer*2},(_,i)=>{
+ const x=i%stride-halfWidth,z=Math.floor(i%layer/stride)-halfDepth
+ return i<layer?!blocked(new V(x,0,z),.54):onDeck(x,z)&&!walkingBlocked(x,z,deck)
+ })
+ for(const ladder of ladders){
+ const a=cell({x:ladder.x,z:ladder.end*10}),b=cell({x:ladder.x,z:ladder.end*8},true)
+ connections.set(a,{ladder,next:b});connections.set(b,{ladder,next:a})
+ }
+ }
  routes=new Int16Array(walkable.length).fill(9999)
- let start=cell(cam.position),queue=[start]
+ const upper=air>=deck&&onDeck(cam.position.x,cam.position.z)
+ let start=cell(cam.position,upper)
+ if(!walkable[start])start=neighbors(start).find(n=>walkable[n])??start
+ const queue=[start]
  routes[start]=0
  for(let i=0;i<queue.length;i++){
- let k=queue[i]
- for(let n of [k-stride,k+stride,k-1,k+1])if(walkable[n]&&routes[n]===9999){routes[n]=routes[k]+1;queue.push(n)}
+ const k=queue[i]
+ for(const n of neighbors(k))if(walkable[n]&&routes[n]===9999){routes[n]=routes[k]+1;queue.push(n)}
  }
 }
 function practiceMove(v,j,t,dt){
+ if(v.ride){
+  if(traverse(v.target,v.ride,dt))v.ride=null
+  return false
+ }
  let a=t*.52+j*2.1,pos=v.g.position,p=cam.position
+ const upper=pos.y>=deck
  let distance=Math.hypot(pos.x-p.x,pos.z-p.z)
- let target=new V(p.x+Math.cos(a)*(5+j*2),0,p.z+Math.sin(a)*(5+j*2))
- let eye=pos.clone();eye.y=1.5
+ let target=new V(p.x+Math.cos(a)*(5+j*2),pos.y,p.z+Math.sin(a)*(5+j*2))
+ let eye=pos.clone();eye.y+=1.5
  let visible=clearPath(eye,p)
- if(!visible||distance>14){
- let k=cell(pos),choices=[k,k+1,k-1,k+stride,k-stride]
- let next=choices.reduce((a,b)=>routes[b]<routes[a]?b:a)
- if(next!==k)target.set(next%stride-halfWidth,0,Math.floor(next/stride)-halfDepth)
+ if(!visible||distance>14||upper!==(air>=deck&&onDeck(p.x,p.z))){
+  const k=cell(pos,upper)
+  const next=neighbors(k).reduce((a,b)=>routes[b]<routes[a]?b:a,k)
+  if(connections.get(k)?.next===next){
+   const {ladder}=connections.get(k)
+   v.ride=mountLadder(ladder,pos,upper)
+   v.g.rotation.y=ladder.end>0?pi:0
+   return false
+  }
+  if(next!==k)target.set(next%stride-halfWidth,pos.y,Math.floor(next%layer/stride)-halfDepth)
  }
  let step=target.sub(pos).clampLength(0,dt*(2.35+j*.43))
  v.target.copy(pos)
  for(let axis of ['x','z']){
  v.target[axis]+=step[axis]
- if(blocked(v.target,.38))v.target[axis]=pos[axis]
+ if((upper&&!onDeck(v.target.x,v.target.z))||walkingBlocked(v.target.x,v.target.z,pos.y))v.target[axis]=pos[axis]
  }
- v.g.lookAt(p.x,0,p.z)
+ v.g.lookAt(p.x,pos.y,p.z)
  return visible&&distance<24
 }
 const guide=$('#guide'),fpsLabel=$('#fps')
@@ -733,13 +766,17 @@ function flash(s){$('#flash').textContent=s;flashTime=performance.now()+850}
 function start(){
  try{if(!renderer)init()}catch(e){console.error(e);leave('3D graphics unavailable. Enable WebGL and try again.');return}
  modal.close();main.hidden=$('nav').hidden=$('#place').hidden=true;hud.hidden=renderer.domElement.hidden=false;$('#touch').hidden=!touch
- contact=false;duck=air=swing=0;crouch=false;lastHud='';$('#duck').textContent='Crouch';playing=true;lastRound=game.end;paused=false;keys={};shots=[];hits=[];pitch=vy=cool=0;signature=''
+ ride=null;held.visible=true;ladderButton.hidden=true;contact=false;duck=air=swing=0;crouch=false;lastHud='';$('#duck').textContent='Crouch';playing=true;lastRound=game.end;paused=false;keys={};shots=[];hits=[];pitch=vy=cool=0;signature=''
  let i=Object.keys(game.players).indexOf(id)
  let [x,z]=solo?[0,10]:[[0,28],[0,-28],[34,0],[-34,0],[24,23],[-24,-23],[24,-23],[-24,23]][i]||[0,10]
  cam.position.set(x,1.65,z);spawnPoint=cam.position.clone();previousHP=maxHP;knockout=0;$("#life").textContent="";yaw=Math.atan2(x,z)
  const savedPos=player()?.pos
- if(!solo&&savedPos&&savedPos.every(Number.isFinite)&&!blocked(new V(savedPos[0],0,savedPos[2]),.38)){
- cam.position.set(savedPos[0],1.65,savedPos[2]);yaw=savedPos[3]
+ if(!solo&&savedPos&&savedPos.every(Number.isFinite)){
+ const [x,y,z,angle]=savedPos
+ const level=y>deck&&onDeck(x,z)?deck:0
+ if(!walkingBlocked(x,z,level)){
+ air=level;cam.position.set(x,1.65+air,z);yaw=angle
+ }
  }
  select(0)
  if(solo){routeTime=0;game.hearts=fillHearts();for(let a of Object.values(game.players))a.hp=maxHP;let j=0;for(let k of ['a','b','c'])game.players[k].pos=[(j++-1)*4,1.65,-4,pi];network()}
@@ -802,7 +839,8 @@ addEventListener('keydown',e=>{
  if(e.code==='Escape'||e.code==='KeyP')pause()
  if(e.key>='1'&&e.key<='4')select(+e.key-1)
  if(e.code==='KeyF'&&!e.repeat)toss(true)
- if(e.code==='Space'&&!air&&!duck)vy=6.4
+ if(e.code==='KeyE'&&!e.repeat)useLadder()
+ if(e.code==='Space'&&!ride&&grounded()&&!duck&&!e.repeat)vy=6.4
 })
 addEventListener('keyup',e=>keys[e.code]=false)
 addEventListener('blur',()=>{keys={};shooting=false})
@@ -859,7 +897,7 @@ function launch(s,k){
 let contact=false
 function toss(melee=false){
  if(!solo&&failures)return
- if(!playing||paused||swing>0||player().out>time()||cool>0||game.end-time()>duration())return
+ if(!playing||paused||ride||swing>0||player().out>time()||cool>0||game.end-time()>duration())return
  if(index===3||melee){
  swing=.36;cool=index===3 ? .61:.68;tone(165);contact=true
  return
@@ -882,6 +920,50 @@ function swingContact(){
  }
  }
  if(hit)tagPlayer(n,...hit,index)
+}
+// Air is the absolute height of the feet. A roof is a separate walking
+// plane, so its obstacles never obstruct movement in the hall below.
+const ladderButton=$('#ladder')
+let ride=null
+function grounded(){return vy===0&&(air===0||air===deck)}
+function ladderHere(){
+ return !paused&&!ride&&grounded()&&!(player().out>time())&&nearby(cam.position,air===deck)
+}
+function mountLadder(l,p,down){
+ return {...l,elapsed:0,startX:p.x,startZ:p.z,down}
+}
+function useLadder(){
+ if(!playing||swing>0)return
+ const l=ladderHere()
+ if(!l)return
+ ride=mountLadder(l,cam.position,air===deck)
+ shooting=crouch=false;$('#duck').textContent='Crouch'
+ tone(440,.055)
+}
+ladderButton.onclick=useLadder
+function walkingBlocked(x,z,y){
+ if(y<deck)return blocked(new V(x,0,z),.38)
+ return roofCover.some(([cx,cz,w,d])=>Math.abs(x-cx)<w/2+.38&&Math.abs(z-cz)<d/2+.38)
+}
+let roofCover=[]
+function movePlayer(p,v,dt){
+ if(ride){
+ const done=traverse(p,ride,dt)
+ air=p.y
+ if(done){ride=null;tone(640,.07)}
+ }else{
+ for(const axis of ['x','z']){
+ const last=p[axis];p[axis]+=v[axis]
+ // Check a clear landing before allowing a step or jump beyond the eaves.
+ if(walkingBlocked(p.x,p.z,air)||
+    (air>=deck&&!onDeck(p.x,p.z)&&walkingBlocked(p.x,p.z,0))||
+    (air>1.3&&air<deck&&onDeck(p.x,p.z)))p[axis]=last
+ }
+ const floor=air>=deck&&onDeck(p.x,p.z)?deck:0
+ vy-=17*dt;air=Math.max(floor,air+vy*dt)
+ if(air===floor)vy=0
+ }
+ p.y=1.65+air-.84*duck
 }
 function blocked(p,r){
  return Math.abs(p.x)>halfWidth-r||Math.abs(p.z)>halfDepth-r||blocks.some(([x,z,w,d,h,base=0])=>p.y>=base-r&&p.y<h+r&&Math.abs(p.x-x)<w/2+r&&Math.abs(p.z-z)<d/2+r)
@@ -937,9 +1019,15 @@ function frame(now){
  }
  let status=(solo?'Practice':code)+' &nbsp; · &nbsp; <b>'+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+'</b> &nbsp; · &nbsp; '+player().score+' pts'+(solo?'':' · '+Math.round(ping)+' ms')+(duck>.5?' · Low':'')
  if(status!==lastHud){$('#bar').innerHTML=status;lastHud=status}
- const hint=!guide.hidden?'':failures?'Reconnecting…':touch?'':!freeLook?'Click to enable mouse look':!document.pointerLockElement?'Mouse look limited to window  ·  Esc for menu':remaining>duration()-6000?'Ctrl crouch  ·  F melee  ·  1–4 switch  ·  Esc menu':''
+ const hint=!guide.hidden||ride||ladderHere()?'':failures?'Reconnecting…':touch?'':!freeLook?'Click to enable mouse look':!document.pointerLockElement?'Mouse look limited to window  ·  Esc for menu':remaining>duration()-6000?'Ctrl crouch  ·  F melee  ·  1–4 switch  ·  Esc menu':''
  if($('#hint').textContent!==hint)$('#hint').textContent=hint
  let out=updateHealth(t)
+ const available=ladderHere()
+ ladderButton.hidden=!available||!guide.hidden
+ if(available){
+ const caption=(touch?'':'E  ·  ')+(air===deck?'Climb down':'Climb to roof')
+ if(ladderButton.textContent!==caption)ladderButton.textContent=caption
+ }
  if(out)$('#flash').textContent='Respawning in '+Math.ceil((player().out-time())/1000)
  else if(count>0&&guide.hidden)$('#flash').textContent=count
  else if(now>flashTime)$('#flash').textContent=''
@@ -949,14 +1037,13 @@ function frame(now){
  duck=T.MathUtils.clamp(duck+(crouch?1:-1)*8*dt,0,1)
  let v=new V((+!!keys.KeyD)-(+!!keys.KeyA)+joy[0],0,(+!!keys.KeyS)-(+!!keys.KeyW)+joy[1]).clampLength(0,1).applyAxisAngle(new V(0,1,0),yaw).multiplyScalar((7-4*duck)*dt)
  let p=cam.position
- for(let axis of ['x','z']){p[axis]+=v[axis];if(blocked(new V(p.x,0,p.z),.38))p[axis]-=v[axis]}
- vy-=17*dt;air=Math.max(0,air+vy*dt);if(!air)vy=0
- p.y=1.65+air-.84*duck
+ movePlayer(p,v,dt)
  cam.rotation.set(pitch,yaw,0,'YXZ')
  swing=Math.max(0,swing-dt)
  if(contact&&swing<=.195)swingContact()
  const u=1-swing/.36,arc=Math.sin(pi*u),sweep=arc*(u*2.55-.38)
  held.rotation.set(-arc*.78,arc*.32,sweep*.92)
+ held.visible=!ride
  held.position.set(Math.min(.49,cam.aspect*.31)-sweep*.48,-.25+Math.sin(t*8)*Math.min(1,v.length()*8)*.009+arc*.102-(index===3||swing?0:Math.min(.29,cool*.74)),-.68-arc*.24)
  }
  cam.updateMatrixWorld()
@@ -968,19 +1055,29 @@ function frame(now){
  v.g.visible=!(game.players[k].out>time())
  if(!v.g.visible){v.tag.hidden=true;j++;continue}
  let canThrow=count<=0&&practiceMove(v,j,t,dt)
- if(canThrow&&now>v.ready){v.rig.throwing=.55;v.ready=now+3400+Math.random()*2300+j*600;let p=v.g.position.clone();p.y=1.5;let d=cam.position.clone().sub(p);let len=d.length();d.normalize().multiplyScalar(14);d.y+=len*.25;d.x+=Math.random()*2-1;launch([0,j,...p.toArray(),...d.toArray()],k)}j++
+ if(canThrow&&now>v.ready){v.rig.throwing=.55;v.ready=now+3400+Math.random()*2300+j*600;let p=v.g.position.clone();p.y+=1.5;let d=cam.position.clone().sub(p);let len=d.length();d.normalize().multiplyScalar(14);d.y+=len*.25;d.x+=Math.random()*2-1;launch([0,j,...p.toArray(),...d.toArray()],k)}j++
  }
  let goal=v.target
  if(!solo){
  let predicted=v.target.clone().addScaledVector(v.velocity,Math.min(.14,Math.max(0,(now-v.received+ping*.5)/1000)))
- if(!blocked(predicted,.36)&&clearPath(goal,predicted))goal=predicted
+ if(!walkingBlocked(predicted.x,predicted.z,predicted.y+.01)&&clearPath(goal,predicted))goal=predicted
  }
  const factor=solo?1:1-Math.exp(-23*dt)
  v.travel.subVectors(goal,v.g.position);v.travel.y=0
  const speed=dt>0?v.travel.length()*factor/dt:0
  v.travel.normalize().applyAxisAngle(up,-v.g.rotation.y)
  v.g.position.lerp(goal,factor)
- pose(v.rig,dt,t,speed,v.duck,Math.max(0,v.g.position.y),v.travel.x,v.travel.z)
+ const feet=v.g.position.y,roof=onDeck(v.g.position.x,v.g.position.z)&&feet>deck-.3
+ pose(v.rig,dt,t,speed,v.duck,Math.max(0,feet-(roof?deck:0)),v.travel.x,v.travel.z)
+ if(!roof&&feet>.05&&feet<deck&&nearby(v.g.position,false)){
+  for(const {j,arm,fore,thigh,shin} of v.rig.joints){
+   const reach=j*Math.sin(feet*8)
+   arm.rotation.set(-2.48+reach*.42,0,j*.18)
+   fore.rotation.x=-.34
+   thigh.rotation.x=-.54-reach*.4
+   shin.rotation.x=.7+reach*.56
+  }
+ }
  v.bat.visible=v.rig.swing>0
  v.bat.rotation.set(0,.68*Math.sin(pi*v.rig.swing/.36),0)
  const head=v.g.position.clone();head.y+=1.88*v.height

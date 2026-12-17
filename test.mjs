@@ -24,6 +24,9 @@ assert.equal(after.players[ids[1]].hp,65)
 assert.equal(after.hearts.length,8)
 assert.equal((await call(1,'poll',{modern:false})).players[ids[1]].hp,2)
 let h=after.hearts[0]
+const above=await call(1,'poll',{pos:[h.x,6.725,h.z,0]})
+assert.equal(above.players[ids[1]].hp,65)
+assert.deepEqual(above.hearts,after.hearts)
 let healed=await call(1,'poll',{pos:[h.x,1.65,h.z,0]})
 assert.equal(healed.players[ids[1]].hp,100)
 assert.deepEqual((await call(0,'poll')).hearts,healed.hearts)
@@ -88,3 +91,23 @@ assert.equal(short.end-short.now,123000)
 now+=86401000
 await join(0,'join',{},404)
 console.log('rejoin, protected identity, state restoration, round settings and expiry passed')
+
+
+// All ladder endpoints must support a reversible trip without clipping the eaves.
+import {ladders,deck,onDeck,nearby,traverse} from './roofs.js'
+assert.equal(ladders.length,4)
+for(const l of ladders){
+ const p={x:l.x,y:0,z:l.end*10.5}
+ for(const down of [false,true]){
+  assert.equal(nearby(p,down),l)
+  const ride={...l,down,elapsed:0,startX:p.x,startZ:p.z}
+  for(let tick=0;tick<200;tick++){
+   const finished=traverse(p,ride,1/60)
+   if(p.y>0&&p.y<deck)assert(!onDeck(p.x,p.z))
+   if(finished)break
+  }
+  assert.equal(p.y,down?0:deck)
+  assert.equal(onDeck(p.x,p.z),!down)
+ }
+}
+console.log('Reversible ladder paths and deck clearance passed')

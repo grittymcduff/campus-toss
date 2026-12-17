@@ -82,8 +82,9 @@ kbd{font:15px ui,sans-serif;color:#0b2448;background:#f6fbff;box-shadow:0 3px #9
  #dyes button,#tones button{height:24px}.optionLabel{font-size:12px}.studio .choices{gap:7px}
  .wardrobe #saveLook{height:38px}
 }
+#ladder{pointer-events:auto;position:absolute;left:50%;top:59%;transform:translateX(-50%);height:41px;padding:0 17px;font-size:15px;font-weight:900;color:#102442;background:#ffda48;border-radius:13px;border:2px solid #12294e;box-shadow:0 3px 0 #132649;white-space:nowrap}
 </style>
 <main><h1>CAMPUS<span>TOSS</span></h1><section></section></main>
 <div class="pill" id="place"></div><nav><button id="help">How to play</button><button id="sound" aria-label="Toggle sound"></button></nav>
-<div id="hud" hidden><div id="labels"></div><div id="fps"></div><div id="guide" hidden></div><div id="life" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100"></div><div id="bar"></div><div id="cross">+</div><div id="flash"></div><div id="hint"></div><div id="items"></div><button id="pause" aria-label="Pause menu"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button><div id="touch" hidden><button id="stick">Move</button><div class="actions"><button id="duck">Crouch</button><button id="melee">Swing</button></div><button class="gold" id="throw">Toss</button></div></div>
+<div id="hud" hidden><div id="labels"></div><div id="fps"></div><div id="guide" hidden></div><div id="life" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100"></div><div id="bar"></div><div id="cross">+</div><div id="flash"></div><div id="hint"></div><button id="ladder" hidden>Climb to roof</button><div id="items"></div><button id="pause" aria-label="Pause menu"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button><div id="touch" hidden><button id="stick">Move</button><div class="actions"><button id="duck">Crouch</button><button id="melee">Swing</button></div><button class="gold" id="throw">Toss</button></div></div>
 <dialog></dialog><script type=module src="game.js"></script></html>

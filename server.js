@@ -70,7 +70,7 @@ export async function sync(req,db){
  if(now<game.end&&moving){
  const a=p[id]
  if(now>=game.end-(game.duration||120000)&&!(a.out>now)){
- heal(a,game.hearts??=fillHearts(),pos[0],pos[2],now)
+ if(pos[1]<3.2)heal(a,game.hearts??=fillHearts(),pos[0],pos[2],now)
  for(let s of shots.slice(0,4))if(Array.isArray(s)&&s.length===8&&s.every(Number.isFinite)&&strength(s[1])&&s[0]>(a.last||0)){a.shots.push([...s,null,now]);a.last=s[0]}
  a.shots=a.shots.slice(-10)
  for(let [n,target] of hits.slice(0,5)){
