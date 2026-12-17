@@ -1,3 +1,4 @@
+import {quad,paintShadows,atmosphere,directory,accents} from './campus.js'
 import {makeCrew,pose,profiles,uniform,skinColors} from './crew.js'
 import {damage,heal,fillHearts} from './health.js'
 import * as T from 'three'
@@ -219,30 +220,14 @@ function painted(width,height,draw){
  return tex
 }
 function grounds(){
- const lawn=painted(2048,2048,(ctx,rand)=>{
- ctx.scale(32,32);ctx.translate(32,32)
- for(let x=-32;x<32;x+=4){
- ctx.fillStyle=x%8?'#96c945':'#88bf3f';ctx.fillRect(x,-32,4,64)
+ const lawn=painted(2048,2048,quad)
+ const labels=[]
+ function label(index,x,y,z,w,h,rot){
+ const a=new T.PlaneGeometry(w,h)
+ const uv=a.attributes.uv
+ for(let i=0;i<uv.count;i++)uv.setY(i,1-(index+.99-.98*uv.getY(i))/8)
+ a.rotateY(rot);a.translate(x,y,z);labels.push(a)
  }
- for(let i=0;i<85000;i++){
- ctx.fillStyle=i%2?'#fff39e44':'#194e2130'
- ctx.fillRect(60*rand()-30,56*rand()-28,.025+rand()*.05,.025+rand()*.105)
- }
- function shadow(x,z,r){
- let light=ctx.createRadialGradient(x,z,0,x,z,r)
- light.addColorStop(0,'#153c3c94');light.addColorStop(.68,'#183e3c60');light.addColorStop(1,'#245d4300')
- ctx.fillStyle=light;ctx.fillRect(x-r,z-r,r*2,r*2)
- }
- for(let i of [-1,1]){
- for(let j of [-1,1]){
- shadow(i*6-1.6,j*6-1.2,3.65);shadow(i*6,j*6,2.55)
- shadow(i*10,j*8,2.65);shadow(i*18,j*14,3.15)
- shadow(i*19,j*7,6.4)
- ctx.fillStyle='#37623570';ctx.fillRect(3.6*i-2.7,j*8-.9,4.8,1.35)
- }
- for(let z of [-14,0,14])shadow(i*8,z,2.7)
- }
- })
  const grass=new T.Mesh(new T.PlaneGeometry(64,64),new T.MeshLambertMaterial({map:lawn}))
  grass.rotation.x=-pi/2;grass.receiveShadow=true;scene.add(grass)
  const glass=painted(1024,256,(ctx,rand)=>{
@@ -275,7 +260,9 @@ function grounds(){
  panes.push(a)
  }
  }
- return {glazing,finish(){
+ return {glazing,label,lawn,finish(){
+ const signs=new T.Mesh(mergeGeometries(labels),new T.MeshBasicMaterial({map:painted(1024,1024,directory)}))
+ scene.add(signs)
  const windows=new T.Mesh(mergeGeometries(panes),new T.MeshBasicMaterial({map:glass}));scene.add(windows)
  }}
 }
@@ -309,16 +296,12 @@ function init(){
  renderer=new T.WebGLRenderer({antialias:false,powerPreference:"high-performance"});document.body.prepend(renderer.domElement)
  const gl=renderer.getContext?.(),debug=gl?.getExtension('WEBGL_debug_renderer_info')
  software=!!debug&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
- if(software)scale=.27
+ if(software)scale=.33
  scene=new T.Scene();cam=new T.PerspectiveCamera(70,1,.025,150);cam.rotation.order='YXZ';scene.add(cam)
  scene.background=new T.Color(0x78c7f9);scene.fog=new T.FogExp2(0xd1e9fc,.011)
  scene.add(new T.HemisphereLight(0xfffaff,0xffe4cf,1.68));let sun=new T.DirectionalLight(0xfff4da,2);sun.position.set(21,43,16);scene.add(sun)
- const sky=mesh(scene,new T.SphereGeometry(115,32,20),0xffffff,0,0,0)
- sky.material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`varying vec3 dir;void main(){
- float y=clamp(normalize(dir).y*1.45,0.,1.);
- gl_FragColor=vec4(mix(vec3(.76,.94,1.),vec3(.023,.28,.96),pow(y,.44)),1.);
- #include <colorspace_fragment>
- }`})
+ const sky=new T.Mesh(new T.SphereGeometry(105,32,16),new T.MeshBasicMaterial({map:painted(2048,1024,atmosphere),side:T.BackSide,depthWrite:false,fog:false}))
+ scene.add(sky)
  if(renderer.shadowMap&&!software){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
@@ -329,65 +312,149 @@ function init(){
  world=group(scene)
  const B=(...a)=>box(world,...a),O=(...a)=>oval(world,...a)
  const surfaces=grounds()
- for(let i of [-1,1]){
- B(0xdcd5bc,12*i,0,0,3,.04,54);B(0xdcd5bc,0,0,12*i,58,.038,3)
- B(0x697888,0,.01,i*19,58,.05,6)
- for(let x=-25;x<26;x+=3)B(0xfffcde,x,.045,i*19,1.5,.01,.1)
+ function tree(x,z,palette){
+ const colors=[[0xc54b20,0xf47818,0xffad19,0xffce39],[0x327936,0x57a32d,0x84c432,0xb5dc3c],[0x9f3231,0xdd4329,0xf86128,0xff9134]][palette]
+ mesh(world,new T.CylinderGeometry(.17,.32,3.45,7),0x74412b,x,1.725,z)
+ for(let j of [-1,1])B(0x784531,x+j*.44,2.88,z,.23,1.67,.24).rotation.z=-j*.65
+ const count=software?10:19
+ for(let n=0;n<count;n++){
+ const a=n*2.4+x,t=n/count,r=n?1.58*Math.sqrt(1-t):0,y=n?3.56+t*2.49:4.36
+ const l=n?1.05+.28*Math.sin(n*5):1.95
+ const crown=O(colors[n?Math.min(3,Math.floor(t*3.55+.32*Math.sin(a)+.35)):0],x+r*Math.cos(a),y,z+r*Math.sin(a),l*1.18,l,l,software?0:1)
+ crown.rotation.y=a
+ const p=crown.geometry.attributes.position
+ for(let k=0;k<p.count;k++){
+ const f=1+.094*Math.sin(8*p.getX(k)+4*p.getY(k)+9*p.getZ(k)+n)
+ p.setXYZ(k,p.getX(k)*f,p.getY(k)*f,p.getZ(k)*f)
  }
- B(0xe7dfc8,0,0,0,3,.05,45);B(0xe7dfc8,0,0,0,58,.048,3)
+ crown.geometry.computeVertexNormals()
+ }
+ }
+ function satellite(x,z,height,r,side,angle){
+ // Local +Y is the focus axis, with the receiver supported from three rim points.
+ const mount=group(world,x-side*r*.44*Math.sin(angle),height,z)
+ mount.rotation.z=angle*side
+ const bowl=new T.SphereGeometry(r,software?16:28,6,0,2*pi,0,1.2)
+ const back=mesh(mount,bowl,0xfaf8ef,0,0,0)
+ back.scale.y=.44;back.rotation.z=pi
+ const liner=bowl.clone()
+ liner.scale(-1,1,1);liner.computeVertexNormals()
+ const face=mesh(mount,liner,0xe8f5ff,0,.04,0)
+ face.scale.copy(back.scale);face.rotation.copy(back.rotation)
+ const edge=-r*.44*Math.cos(1.2),radius=r*Math.sin(1.2)
+ mesh(mount,new T.CylinderGeometry(radius+.04,radius+.04,.12,software?16:28,1,true),0xa4b8c7,0,edge,0)
+ for(let n=0;n<3;n++){
+ const t=n*2*pi/3
+ const arm=new T.Vector3(radius*Math.cos(t),edge-1.31,radius*Math.sin(t))
+ const strut=box(mount,0x5c7181,arm.x/2,1.31+arm.y/2,arm.z/2,.064,arm.length(),.064)
+ strut.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),arm.normalize())
+ }
+ mesh(mount,new T.CylinderGeometry(.21,.31,.53,10),0xffffff,0,1.36,0)
+ mesh(mount,new T.CylinderGeometry(.23,.23,.09,10),0x21657d,0,1.56,0)
+ B(0x5b778a,x,height-1.59,z,.7,1.15,.7)
+ B(0x21788e,x,1.65,z,r===3?1.84:1.31,.22,r===3?1.84:1.31)
+ }
+ let wing=0
  function building(x,z,w,d,h){
- surfaces.glazing(x,z,w,d,h);blocks.push([x,z,w,d,h]);B(0xcf8657,x,h/2,z,w,h,d)
+ const idx=wing++,accent=accents[idx]
+ surfaces.glazing(x,z,w,d,h);blocks.push([x,z,w,d,h]);B(idx%2?0xb96342:0xcf8051,x,h/2,z,w,h,d)
  for(let y=1.6;y<h;y+=3){
- B(0xffe9cb,x,y-1,z,w+.36,.105,d+.36)
+ B(0xffeed5,x,y-1,z,w+.39,.16,d+.39)
+ B(0x225068,x,y+1.04,z,w+.32,.17,d+.32)
  }
- for(let i=-w/2;i<=w/2;i+=2)B(0x28566a,x+i,h/2,z,.085,h,d+.2)
- for(let i=-d/2;i<=d/2;i+=2)B(0x28566a,x,h/2,z+i,w+.2,h,.085)
- B(0xfffbee,x,h,z,w+.7,.4,d+.7);B(0xa4afae,x,h+.7,z,w*.5,1.3,d*.6)
+ for(const a of [-1,1])for(const b of [-1,1])B(0xf6e9d4,x+a*(w/2-.25),h/2,z+b*(d/2-.25),.86,h,.86)
+ B(0xfffbee,x,h,z,w+.7,.4,d+.7);B(0x426075,x,h+.4,z,w+.22,.42,d+.22)
+ B(0xbbcbd5,x,h+.7,z,w*.5,1.3,d*.58)
+ const angle=idx===0?0:idx===3?pi:-Math.sign(x)*pi/2
+ const wide=idx<4,span=wide?11:4.8,depth=(Math.sin(angle)**2>.5?w:d)/2
+ const front=group(world,x,0,z);front.rotation.y=angle
+ const F=(c,u,y,v,b,a,l)=>box(front,c,u,y,depth+v,b,a,l)
+ const top=wide?h+.33:4.65
+ F(0x122e4c,0,top,.23,span+.2,span/7+.15,.46)
+ surfaces.label(idx,x+Math.sin(angle)*(depth+.48),top,z+Math.cos(angle)*(depth+.48),span,span/7,angle)
+ F(0x1a3953,0,1.45,.17,span*.73,2.9,.22)
+ for(const j of [-1,1]){
+ F(0x5695ab,j*.66,1.41,.31,1.22,2.64,.08)
+ F(0xf9e4bf,j*.15,1.3,.39,.055,.72,.065)
+ F(accent,j*span*.39,1.48,.21,.29,2.96,.44)
+ if(wide){
+ F(0xb96342,j*7,h/2,.12,1.48,h,.48)
+ F(0xffeedb,j*7,h-.5,.4,1.56,.24,.12)
+ F(accent,j*7,h*.61,.4,.82,3.6,.12)
+ }
+ }
+ F(0x183a50,0,3.04,.74,span,.34,1.86)
+ F(accent,0,3.16,1.68,span,.18,.09)
+ F(0xfff3d3,0,2.86,1.3,span*.92,.06,.44)
  }
  building(0,-33,42,10,12);building(-34,0,8,36,9);building(35,2,10,34,6);building(2,33,36,10,9)
  for(let i of [-1,1])for(let j of [-1,1]){
  building(19*i,7*j,6,6,6)
  for(let k of [0,1]){
  let x=(6+k*4)*i,z=(6+k*2)*j
- B(0xf5eddb,x,.46,z,2.6,.92,2.6);B(0x42934b,x,1,z,2.4,.6,2.4);blocks.push([x,z,2.6,2.6,1.3])
- if(!k){blocks.push([x,z,.55,.6,3.5]);B(0x6f4935,x,2,z,.55,3,.6);O(i*j>0?0xff9c24:0x75bd31,x,4,z,2.25,2.3,2.25);O(i*j>0?0xf57524:0x4fa638,x-1,3.6,z,1.6);for(let n=0;n<12;n++){
- let a=n*2.4,r=n%2?1.55:1.19
- O((i*j>0?[0xffb327,0xff8122,0xea6414]:[0xa4c934,0x76ad23,0x548b26])[n%3],x+Math.cos(a)*r,3.75+n%4*.58,z+Math.sin(a)*r,1.05,1.11,1.06,1)
+ B(0xdbc3a2,x,.44,z,2.53,.88,2.53)
+ B(0x9c795e,x,.17,z,2.55,.12,2.55)
+ B(0xfff0d2,x,.84,z,2.6,.18,2.6)
+ B(0x327c44,x,1,z,2.34,.52,2.34)
+ for(let a of [-1,0,1])for(let b of [-1,0,1]){
+ O([0x498c31,0x73ae36,0x86c746][(a*b+i*j+3)%3],x+a*.76,1.13,z+b*.76,.61,.37,.61,0)
  }
- for(let n=0;n<8;n++)O(n%2?0xff6375:0xffc734,x+Math.sin(n*.785)*.87,1.3,z+Math.cos(n*.785)*.88,.28,.19,.28,0)}
+ blocks.push([x,z,2.6,2.6,1.3])
+ if(!k){blocks.push([x,z,.55,.6,3.5]);tree(x,z,i*j>0?0:1)
+ }
+ for(let n=0;n<12;n++)O([0xff526a,0xffc134,0xffefbe][n%3],x+Math.sin(n*pi/6)*1.03,1.42,z+Math.cos(n*pi/6)*1.03,.17,.16,.17,0)
  }
  let x=i*18,z=j*14;blocks.push([x,z,2,2,3]);B(0xd3dcdc,x,1.4,z,1.8,2.8,1.8)
- let dish=mesh(world,new T.SphereGeometry(3,24,10,0,pi*2,0,1.2),0xffffff,x,4.2,z);dish.scale.y=.46;dish.rotation.z=pi+i*.65;dish.material.side=T.DoubleSide
- B(0xabb8c1,x-i*.6,4.15,z,.1,3,.1).rotation.z=i*.65;O(0xffffff,x-i*1.45,5.3,z,.36)
+ satellite(x,z,4.22,3,i,.65)
  }
- for(let i=0;i<60;i++){let a=i*.61,x=Math.sin(a)*45,z=Math.cos(a)*45;O([0xf28c26,0x89b832,0x378646][i%3],x,4,z,5,5+i%5,5,0);if(i%6===0){
- let y=15+i%9
- O(0xfffdf7,x,y,z,9,1.65,4);O(0xffffff,x+2,y+1.65,z,4.2,2.6,3.5);O(0xfffaf4,x-2,y+1,z+1,3,2,3)
- }}
+ for(let i=0;i<64;i++){
+ let a=i*.61,x=Math.sin(a)*44,z=Math.cos(a)*44
+ O([0xe88925,0x83b737,0x34794f][i%3],x,4,z,5,5+i%6,5,0)
+ }
  for(let x of [-8,8])for(let z of [-14,14,0]){
- B(0x275942,x,.44,z,4,.85,1);B(0x62ad39,x,.96,z,4.1,.56,1.16);blocks.push([x,z,4.1,1.16,1.24])
+ B(0x275942,x,.44,z,4,.85,1);B(0x488f33,x,.92,z,4.06,.52,1.12)
+ for(let n=0;n<7;n++)O(n%2?0x6ab338:0x88c338,x-1.71+n*.57,1.04,z,.49,.33,.65,0)
+ blocks.push([x,z,4.1,1.16,1.24])
  }
+ const brick=new T.MeshLambertMaterial({map:painted(1024,320,(c,rand)=>{
+ c.fillStyle='#d6a78b';c.fillRect(0,0,1024,320)
+ for(let i=0;i<5;i++)for(let j=-1;j<8;j++){
+ let x=j*128+(i%2)*64,y=i*64
+ c.fillStyle=['#af523b','#c96b47','#b55a40','#c06345','#ad5134'][Math.floor(rand()*5)]
+ c.fillRect(x+2,y+2,124,60)
+ c.fillStyle='#ffcd9170';c.fillRect(x+2,y+59,124,3)
+ c.fillStyle='#68271a70';c.fillRect(x+2,y+2,124,4)
+ }
+ for(let i=0;i<14000;i++){
+ c.fillStyle=i%2?'#ffc89227':'#6e30272d';c.fillRect(rand()*1024,rand()*320,rand()*6,2)
+ }
+ })})
  // Low campus walls and tall freestanding notice boards.
  for(let i of [-1,1]){
  for(let j of [-1,1]){
  let x=3.6*i,z=8*j
- B(0xba6747,x,.65,z,4.2,1.3,.62)
- for(let y of [.27,.54,.81,1.08])B(0xe4ac83,x,y,z,4.21,.028,.63)
+ const masonry=new T.BoxGeometry(4.2,1.3,.62)
+ const uv=masonry.attributes.uv
+ for(let k=0;k<uv.count;k++)uv.setX(k,uv.getX(k)*(k<8?.15:1))
+ const wall=new T.Mesh(masonry,brick)
+ wall.position.set(x,.65,z);wall.castShadow=wall.receiveShadow=true;scene.add(wall)
+ B(0x733d32,x,1.26,z,4.24,.075,.65)
+ B(0xc6ac90,x,.095,z,4.27,.19,.68)
  B(0xf6ecce,x,1.34,z,4.34,.13,.72)
  blocks.push([x,z,4.34,.72,1.405])
  x=i*14.5;z=j*3.5
  B(0x184c66,x,1.36,z,.55,2.72,3.5)
  B(0x23a7aa,x,1.5,z,.58,1.92,3.2)
  B(0xffd851,x,2.68,z,.62,.13,3.58)
- for(let n of [-1,0,1])B(0xffffea,x,1.52+n*.38,z,.61,.095,1.95)
+ for(const k of [-1,1]){
+ const tile=group(world,x+k*.31,0,z);tile.rotation.y=k*pi/2
+ box(tile,0x122e4c,0,1.5,0,2.86,1.68,.05)
+ for(let n=0;n<3;n++)surfaces.label(n===0?0:n===1?3:4+(i>0?2:0)+(j>0?1:0),x+k*.347,2-n*.51,z,2.72,.43,k*pi/2)
+ }
  blocks.push([x,z,.62,3.58,2.75])
  }
  }
  // The approach road wraps around a planted island at the south entrance.
- function disc(x,z,r,y,c){
- let m=mesh(world,new T.CylinderGeometry(r,r,.03,48),c,x,y,z);return m
- }
- disc(0,20,6.6,.045,0x566576);disc(0,20,4.15,.07,0xe8dfc8);disc(0,20,3.7,.092,0x80ba44)
  B(0xf5f5ee,0,3.6,20,.13,7,.13)
  B(0x138d98,1.12,6.25,20,2.24,1.18,.065)
  B(0xffca43,.47,6.25,20,.28,1.19,.075)
@@ -398,10 +465,6 @@ function init(){
  O([0xf8c335,0xf56880,0xffffff][i%3],x,.7,z,.19,.17,.19,0)
  }
  for(let sign of [-1,1]){
- for(let i=-2;i<=2;i++){
- B(0xfffae8,sign*12,.06,19+1.02*i,2.8,.02,.55)
- B(0xfffae8,sign*12,.06,-19+1.02*i,2.8,.02,.55)
- }
  for(let z of [-16,-6,6,16]){
  const x=sign*22.8
  B(0x233f56,x,2,z,.115,4,.115);B(0x233f56,x-.35*sign,4,z,.9,.14,.28)
@@ -410,14 +473,22 @@ function init(){
  }
  }
  // Striped employee parking along the glass wing.
- B(0x667686,26,.004,0,6,.06,31)
- for(let i=-5;i<=5;i++)B(0xfdebc2,26,.043,i*3,5.2,.014,.09)
  for(let [z,c] of [[-13.5,0x16a4a4],[-10.5,0xf6ede1],[-1.5,0xe25947],[4.5,0x2266aa],[10.5,0xfab339],[13.5,0xeff3f5]]){
  let x=26
  B(c,x,.65,z,4,.68,1.84);B(0x21475b,x+.2,1.17,z,2.35,.56,1.69);B(c,x+.2,1.49,z,2.36,.1,1.74)
  B(0xdee8ee,x-2,.52,z,.12,.16,1.74)
+ B(0x173045,x-2,.76,z,.09,.25,1.03)
+ B(0xfcecd7,x-2.055,.68,z,.04,.16,.49)
+ B(0x22384b,x,.38,z,3.95,.15,1.86)
+ B(0x518797,x-.98,1.2,z,.06,.44,1.58)
  for(let j of [-1,1]){
- B(0xfffbce,x-2,.82,z+j*.61,.08,.2,.38)
+ B(0xfffbce,x-2,.82,z+j*.68,.09,.2,.37)
+ B(0xd83e38,x+2,.84,z+j*.63,.08,.21,.51)
+ B(c,x+.23,1.19,z+j*.85,.1,.54,.05)
+ B(c,x-.88,1.18,z+j*.85,.1,.54,.05)
+ B(c,x+1.3,1.18,z+j*.85,.13,.54,.05)
+ B(0x1b3445,x-.74,1.09,z+j*.945,.23,.14,.18)
+ B(0xe2eaef,x+.06,.87,z+j*.93,.23,.055,.043)
  for(let k of [-1,1]){
  mesh(world,new T.CylinderGeometry(.365,.365,.23,12),0x1d2c40,x+1.29*k,.4,z+.88*j).rotation.x=pi/2
  mesh(world,new T.CylinderGeometry(.19,.19,.25,12),0xa7b9c2,x+1.29*k,.4,z+.88*j).rotation.x=pi/2
@@ -427,19 +498,15 @@ function init(){
  }
  // Autumn tree walk and satellite courtyard.
  for(let [x,z] of [[-25,-14],[-25,-6],[-25,6],[-25,14],[-21,-23],[21,-23],[-21,23],[21,23],[-8,-24],[8,-24]]){
- let c=[0xeca42c,0xc86031,0x83b441,0xf47e28][(Math.abs(z)+(x>0?1:0))%4]
- B(0x80513b,x,1.65,z,.46,3.3,.48);blocks.push([x,z,.46,.48,3.3])
- O(c,x,4.45,z,2.16,2.35,2.16);O(c,x+1.2,4,z-.34,1.54,1.63,1.45)
- O(c,x-.95,4.6,z+.9,1.3,1.75,1.55)
+ blocks.push([x,z,.46,.48,3.3])
+ tree(x,z,(Math.abs(z)+(x>0?1:0))%3)
  }
  for(let i of [-1,1]){
  for(let j of [-1,1]){
  let x=17*i,z=23*j
  B(0xf0e6cf,x,.11,z,4.2,.22,3.8);B(0xbecfdb,x,1.18,z,1.26,2.18,1.26)
  blocks.push([x,z,1.26,1.26,2.3])
- let dish=mesh(world,new T.SphereGeometry(2.65,24,10,0,pi*2,0,1.2),0xffffff,x,3.24,z)
- dish.scale.y=.43;dish.rotation.z=pi+i*.75
- B(0x8fa8b5,x-i*.58,3.28,z,.1,2.65,.1).rotation.z=i*.75;O(0xf7ffff,x-i*1.46,4.24,z,.26)
+ satellite(x,z,3.79,2.65,i,.68)
  }
  }
  // Low perimeter hedges mark the playable boundary.
@@ -448,10 +515,6 @@ function init(){
  B(0x387b48,sign*29.25,.56,0,.55,1.12,54)
  }
  surfaces.finish()
- for(let i=-10;i<=10;i++){
- B(0xc5b9a4,0,.026,i*2,3,.003,.023)
- B(0xc5b9a4,i*2,.025,0,.023,.003,3)
- }
  for(let i of [-1,1]){
  for(let j of [-1,1]){
  let x=i*3.8,z=j*12
@@ -466,9 +529,19 @@ function init(){
  }
  }
  }
- combine(world)
- world.children[0].castShadow=true;world.children[0].receiveShadow=true
- world.children[0].material.side=T.DoubleSide
+ paintShadows(surfaces.lawn.image.getContext('2d'),blocks,software)
+ // Batch nearby geometry together so off-camera wings are culled as units.
+ const sectors=new Map()
+ for(const obj of [...world.children]){
+ const key=Math.round(obj.position.x/14)+','+Math.round(obj.position.z/14)
+ if(!sectors.has(key))sectors.set(key,group(world))
+ sectors.get(key).add(obj)
+ }
+ for(const sector of sectors.values()){
+ combine(sector)
+ const shell=sector.children[0]
+ shell.castShadow=shell.receiveShadow=true
+ }
  held=group(cam);resize()
 }
 let scale=1,software=false,sampleAt=0,samples=0,fastWindows=0
