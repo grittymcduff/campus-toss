@@ -7,7 +7,7 @@ db.exec(readFileSync('drizzle/0000_rooms.sql','utf8'))
 let queries=0;const DB={prepare:q=>({bind:(...args)=>({first:()=>{queries++;return db.prepare(q).get(...args)},run:()=>({meta:db.prepare(q).run(...args)})})})}
 let ids=Array.from({length:9},()=>crypto.randomUUID())
 async function call(i,action,fields={},status=200){
-let req=new Request('https://test/sync',{method:'POST',body:JSON.stringify({id:ids[i],code:'ABCDE',action,name:'Test'+i,shots:[],hits:[],...fields})})
+let req=new Request('https://test/sync',{method:'POST',body:JSON.stringify({modern:true,id:ids[i],code:'ABCDE',action,name:'Test'+i,shots:[],hits:[],...fields})})
 let r=await worker.fetch(req,{DB});assert.equal(r.status,status);return r.json()
 }
 for(let path of ['/','/game.js','/campus.webp','/title.woff2','/ui.woff2']){let r=await worker.fetch(new Request('https://test'+path),{DB});assert.equal(r.status,200);console.log(path,(await r.arrayBuffer()).byteLength)}
@@ -20,17 +20,19 @@ let packet={pos:[0,1,1,0],shots:[[1,0,0,0,0,0,0,1]],hits:[[1,ids[1]]]}
 await call(0,'poll',packet);await call(0,'poll',packet)
 assert.equal((await call(1,'poll')).players[ids[0]].score,1)
 let after=await call(1,'poll')
-assert.equal(after.players[ids[1]].hp,2)
+assert.equal(after.players[ids[1]].hp,65)
+assert.equal(after.hearts.length,8)
+assert.equal((await call(1,'poll',{modern:false})).players[ids[1]].hp,2)
 let h=after.hearts[0]
 let healed=await call(1,'poll',{pos:[h.x,1.65,h.z,0]})
-assert.equal(healed.players[ids[1]].hp,3)
+assert.equal(healed.players[ids[1]].hp,100)
 assert.deepEqual((await call(0,'poll')).hearts,healed.hearts)
 assert(healed.hearts[0].ready>Date.now())
 for(let j=2;j<=4;j++)await call(0,'poll',{...packet,shots:[[j,0,0,0,0,0,0,1]],hits:[[j,ids[1]]]})
 let down=await call(1,'poll')
 assert.equal(down.players[ids[1]].hp,0)
 now+=3100
-assert.equal((await call(1,'poll',{pos:[0,1,0,0]})).players[ids[1]].hp,3)
+assert.equal((await call(1,'poll',{pos:[0,1,0,0]})).players[ids[1]].hp,100)
 for(let i=2;i<8;i++)await call(i,'join')
 await call(8,'join',{},409)
 await Promise.all(ids.slice(0,8).map((_,i)=>call(i,'poll',{pos:[i,1,2,3]})))
@@ -44,7 +46,16 @@ assert.equal(queries,800)
 console.log('800 moves in',queries,'SQL queries')
 let mix=await Promise.all([call(0,'poll',{...packet,shots:[[5,3,1,2,3,0,0,1]],hits:[[5,ids[1]]]}),call(1,'poll',{pos:[1,.81,-2,0,1],pickup:false})])
 assert.deepEqual(mix[0].players[ids[1]].pos,[1,.81,-2,0,1])
-assert.equal(mix[0].players[ids[1]].hp,2)
+assert.equal(mix[0].players[ids[1]].hp,20)
+for(const [type,amount] of [35,52,18,80,35,52,18].entries()){
+ const n=6+type,target=ids[2+type%6]
+ const state=await call(0,'poll',{...packet,shots:[[n,type,0,0,0,0,0,1]],hits:[[n,target]]})
+ assert.equal(state.players[target].hp,100-amount-(type===6?35:0))
+}
+// A delayed hit uses the thrown item's ID even after the next item is used.
+await call(0,'poll',{pos:packet.pos,shots:[[13,2,0,0,0,0,0,1],[14,1,0,0,0,0,0,1]]})
+const delayed=await call(0,'poll',{pos:packet.pos,hits:[[13,ids[3]]]})
+assert.equal(delayed.players[ids[3]].hp,30)
 assert.equal((await call(0,'leave')).host,ids[1]);console.log('passed')
 let saved=crypto.randomUUID(),other=crypto.randomUUID()
 async function join(i,action,fields={},status=200){
@@ -66,7 +77,7 @@ let returned=await join(0,'join')
 let p=returned.players[ids[0]]
 assert.equal(p.score,1);assert.deepEqual(p.pos,[4,1.65,2,0,0]);assert.equal(p.last,1)
 assert.deepEqual(p.look,[12,3,1,0,4]);assert.equal(returned.end,started.end)
-assert.equal(returned.players[ids[1]].hp,2)
+assert.equal(returned.players[ids[1]].hp,65)
 now+=301000
 let next=await join(0,'start',{minutes:10})
 assert.equal(next.end-next.now,603000)

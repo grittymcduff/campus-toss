@@ -1,6 +1,6 @@
-import {quad,paintShadows,atmosphere,directory,accents} from './campus.js'
+import {perimeter,halfWidth,halfDepth,quad,paintShadows,atmosphere,directory,accents} from './campus.js'
 import {makeCrew,pose,profiles,uniform,skinColors} from './crew.js'
-import {damage,heal,fillHearts} from './health.js'
+import {maxHP,power,recovery,damage,heal,fillHearts} from './health.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 const $=s=>document.querySelector(s), panel=$('section'), modal=$('dialog'), hud=$('#hud'), main=$('main')
@@ -13,7 +13,7 @@ function tone(f=500,d=.12){if(muted)return;try{audio??=new AudioContext();let o=
 $('#sound').innerHTML=icon('sound')
 $('#sound').onclick=()=>{$('#sound').innerHTML=icon((muted=!muted)?'mute':'sound');tone()}
 function popup(html){modal.innerHTML=html;modal.showModal()}
-$('#help').onclick=()=>popup('<h2>How to play</h2><p>Tag teammates with a toss. Each hit earns one point. Most points when time runs out wins! Walk through a floating heart to recover one life. Lose all three and you respawn after three seconds.</p><p><b>WASD</b> move · <b>Click</b> to enable mouse look<br><b>Click again</b> throw · <b>Space</b> jump<br><b>1–4</b> or scroll to switch<br><b>Esc</b> game menu</p><p>On touchscreens, drag Move to walk, swipe to aim and tap an item to switch.</p><p>Tap <b>Ctrl</b> to crouch or stand. Release it before pressing W. On touch, tap Crouch. Use <b>F</b>, right-click or tap Swing for a close tag with any item. The cricket bat has extra reach.</p><button class="gold" onclick="this.parentNode.close()">Got it</button>')
+$('#help').onclick=()=>popup('<h2>How to play</h2><p>Tag teammates with a toss. Each hit earns one point. Most points when time runs out wins! Start with '+maxHP+' HP. Hearts restore up to '+recovery+' HP. At zero, you respawn after three seconds.</p><p>Run through the east and west halls. Crouch behind the counters for cover.</p><p><b>WASD</b> move · <b>Click</b> to enable mouse look<br><b>Click again</b> throw · <b>Space</b> jump<br><b>1–4</b> or scroll to switch<br><b>Esc</b> game menu</p><p>On touchscreens, drag Move to walk, swipe to aim and tap an item to switch.</p><p>Tap <b>Ctrl</b> to crouch or stand. Release it before pressing W. On touch, tap Crouch. Use <b>F</b>, right-click or tap Swing for a close tag with any item. The cricket bat has extra reach.</p><button class="gold" onclick="this.parentNode.close()">Got it</button>')
 const syncURL=location.hostname==='grittymcduff.github.io'?'https://campus-toss-bristol.timothy-cronin554517.chatgpt.site/sync':'/sync'
 let code='',name='',id=crypto.randomUUID(),game,solo=false,playing=false,paused=false,offset=0,generation=0,busy=false,shots=[],hits=[],lastRound=0,invite=location.hash.slice(1).toUpperCase(),seq=0
 const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -143,7 +143,7 @@ function position(){
  return [...cam.position.toArray(),yaw,duck].map(v=>Math.round(v*1000)/1000)
 }
 function nearHeart(){
- return playing&&player()?.hp<3&&game.hearts?.some(h=>h.ready<=time()&&Math.hypot(cam.position.x-h.x,cam.position.z-h.z)<1.45)
+ return playing&&player()?.hp<maxHP&&game.hearts?.some(h=>h.ready<=time()&&Math.hypot(cam.position.x-h.x,cam.position.z-h.z)<1.45)
 }
 let timer,queued='',failures=0
 async function sync(action='poll'){
@@ -151,7 +151,7 @@ async function sync(action='poll'){
  clearTimeout(timer);busy=true
  let gen=generation,begin=Date.now(),delay=500
  try{
- let r=await fetch(syncURL,{method:'POST',body:JSON.stringify({code,id,secret,name,action,minutes,look:outfit,pos:playing?position():null,pickup:!!nearHeart(),shots,hits}),signal:AbortSignal.timeout(5000)})
+ let r=await fetch(syncURL,{method:'POST',body:JSON.stringify({modern:true,code,id,secret,name,action,minutes,look:outfit,pos:playing?position():null,pickup:!!nearHeart(),shots,hits}),signal:AbortSignal.timeout(5000)})
  let data=await r.json()
  if(gen!==generation)return
  if(!r.ok){if(r.status===404||r.status===403){
@@ -225,10 +225,10 @@ function grounds(){
  function label(index,x,y,z,w,h,rot){
  const a=new T.PlaneGeometry(w,h)
  const uv=a.attributes.uv
- for(let i=0;i<uv.count;i++)uv.setY(i,1-(index+.99-.98*uv.getY(i))/8)
+ for(let i=0;i<uv.count;i++)uv.setY(i,1-(index+.99-.98*uv.getY(i))/10)
  a.rotateY(rot);a.translate(x,y,z);labels.push(a)
  }
- const grass=new T.Mesh(new T.PlaneGeometry(64,64),new T.MeshLambertMaterial({map:lawn}))
+ const grass=new T.Mesh(new T.PlaneGeometry(96,96),new T.MeshLambertMaterial({map:lawn}))
  grass.rotation.x=-pi/2;grass.receiveShadow=true;scene.add(grass)
  const glass=painted(1024,256,(ctx,rand)=>{
  const sky=ctx.createLinearGradient(0,0,0,256)
@@ -261,7 +261,7 @@ function grounds(){
  }
  }
  return {glazing,label,lawn,finish(){
- const signs=new T.Mesh(mergeGeometries(labels),new T.MeshBasicMaterial({map:painted(1024,1024,directory)}))
+ const signs=new T.Mesh(mergeGeometries(labels),new T.MeshBasicMaterial({map:painted(1024,1280,directory)}))
  scene.add(signs)
  const windows=new T.Mesh(mergeGeometries(panes),new T.MeshBasicMaterial({map:glass}));scene.add(windows)
  }}
@@ -300,13 +300,13 @@ function init(){
  scene=new T.Scene();cam=new T.PerspectiveCamera(70,1,.025,150);cam.rotation.order='YXZ';scene.add(cam)
  scene.background=new T.Color(0x78c7f9);scene.fog=new T.FogExp2(0xd1e9fc,.011)
  scene.add(new T.HemisphereLight(0xfffaff,0xffe4cf,1.68));let sun=new T.DirectionalLight(0xfff4da,2);sun.position.set(21,43,16);scene.add(sun)
- const sky=new T.Mesh(new T.SphereGeometry(105,32,16),new T.MeshBasicMaterial({map:painted(2048,1024,atmosphere),side:T.BackSide,depthWrite:false,fog:false}))
+ const sky=new T.Mesh(new T.SphereGeometry(114,32,16),new T.MeshBasicMaterial({map:painted(2048,1024,atmosphere),side:T.BackSide,depthWrite:false,fog:false}))
  scene.add(sky)
  if(renderer.shadowMap&&!software){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
  sun.castShadow=true;sun.shadow.mapSize.set(touch?1024:2048,touch?1024:2048)
- Object.assign(sun.shadow.camera,{left:-44,right:44,bottom:-44,top:44,near:14,far:94})
+ Object.assign(sun.shadow.camera,{left:-60,right:60,bottom:-60,top:60,near:1,far:106})
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.045;sun.shadow.bias=-.00015
  }
  world=group(scene)
@@ -387,7 +387,8 @@ function init(){
  F(accent,0,3.16,1.68,span,.18,.09)
  F(0xfff3d3,0,2.86,1.3,span*.92,.06,.44)
  }
- building(0,-33,42,10,12);building(-34,0,8,36,9);building(35,2,10,34,6);building(2,33,36,10,9)
+ building(0,-44,42,10,12);building(-47,0,8,36,9);building(48,2,10,34,6);building(2,44,36,10,9)
+ perimeter(B,blocks,surfaces.label,tree)
  for(let i of [-1,1])for(let j of [-1,1]){
  building(19*i,7*j,6,6,6)
  for(let k of [0,1]){
@@ -408,7 +409,7 @@ function init(){
  satellite(x,z,4.22,3,i,.65)
  }
  for(let i=0;i<64;i++){
- let a=i*.61,x=Math.sin(a)*44,z=Math.cos(a)*44
+ let a=i*.61,x=Math.sin(a)*63,z=Math.cos(a)*63
  O([0xe88925,0x83b737,0x34794f][i%3],x,4,z,5,5+i%6,5,0)
  }
  for(let x of [-8,8])for(let z of [-14,14,0]){
@@ -511,8 +512,8 @@ function init(){
  }
  // Low perimeter hedges mark the playable boundary.
  for(let sign of [-1,1]){
- B(0x387b48,0,.56,sign*27.25,59,1.12,.55)
- B(0x387b48,sign*29.25,.56,0,.55,1.12,54)
+ B(0x387b48,0,.56,sign*(halfDepth+.25),85,1.12,.55)
+ B(0x387b48,sign*(halfWidth+.25),.56,0,.55,1.12,76)
  }
  surfaces.finish()
  for(let i of [-1,1]){
@@ -599,7 +600,7 @@ function select(k){
  oval(held,skins[outfit[1]],.04,y,.054,.15,.096,.119);oval(held,skins[outfit[1]],-.049,y+.065,.115,.036,.089,.036,2).rotation.z=.55
  if(index===0)for(let j=0;j<4;j++)oval(held,skins[outfit[1]],.039+j*.031,y+.032,.112-j*.007,.022,.054,.026,1)
  box(held,shirts[outfit[0]],.064,y-.05,.28,.19,.18,.35)
- $('#items').innerHTML=['Football','Laptop','Mouse','Cricket bat'].map((n,i)=>'<span style="color:'+(i===index?'#ffce32':'white')+'">'+(i+1)+' '+n+'</span>').join('')
+ $('#items').innerHTML=['Football','Laptop','Mouse','Cricket bat'].map((n,i)=>'<span style="color:'+(i===index?'#ffce32':'white')+'">'+(i+1)+' '+n+'<small>'+power[i]+' DMG</small></span>').join('')
  $('#items').childNodes.forEach((s,i)=>s.onclick=()=>select(i))
 }
 function avatar(k,a,i){
@@ -616,7 +617,7 @@ function avatar(k,a,i){
  let prop=item(bat,3);prop.rotation.x=1.38
  return avatars[k]={g,tag,bat,prop,propIndex:3,rig,travel:new V(),target:new V(),velocity:new V(),last:0,ready:0,duck:0,swing:0}
 }
-let drops=[],spawnPoint,previousHP=3,knockout=0
+let drops=[],spawnPoint,previousHP=maxHP,knockout=0
 function heartPickup(){
  let g=group(scene),red=0xff174f
  for(let i of [-1,1])oval(g,red,.17*i,.12,0,.229,.229,.15,2)
@@ -629,14 +630,17 @@ function heartPickup(){
 function updateHealth(t){
  let a=player(),now=time()
  if(solo&&game.end-now<=duration())heal(a,game.hearts,cam.position.x,cam.position.z,now)
- let out=a.out>now,hp=out?0:a.hp||3
+ let out=a.out>now,hp=out?0:a.hp||maxHP
  if(out&&knockout!==a.out){
  knockout=a.out;shooting=contact=false;swing=0;vy=0;cam.position.copy(spawnPoint);air=0;duck=0;crouch=false;$('#duck').textContent='Crouch';pitch=0;yaw=Math.atan2(spawnPoint.x,spawnPoint.z)
  }
- if(hp>previousHP&&previousHP>0){flash('+1 life');tone(720)}
+ if(hp>previousHP&&previousHP>0){flash('+'+(hp-previousHP)+' HP');tone(720)}
  if(hp!==previousHP||!$('#life').textContent){
- $('#life').innerHTML='<span style="color:#ff5276">'+'♥'.repeat(hp)+'</span>'+'♡'.repeat(3-hp)
- $('#life').setAttribute('aria-label',hp+' of 3 lives')
+ const life=$('#life')
+ life.innerHTML='<b>✚</b><div><i></i></div><strong>'+hp+'</strong>'
+ life.style.setProperty('--hp',hp+'%')
+ life.style.setProperty('--tint',hp<=25?'#ff5773':hp<=50?'#ffbe32':'#43edb2')
+ life.setAttribute('aria-valuenow',hp)
  }
  previousHP=hp
  for(let [i,h] of (game.hearts||[]).entries()){
@@ -684,16 +688,17 @@ function network(){
  })
 }
 // A shared distance field routes practice players around buildings and parked cars.
+const stride=halfWidth*2+1
 let routes,walkable,routeTime=0
-function cell(p){return Math.round(p.z+27)*59+Math.round(p.x+29)}
+function cell(p){return Math.round(p.z+halfDepth)*stride+Math.round(p.x+halfWidth)}
 function routeMap(){
- if(!walkable)walkable=Array.from({length:59*55},(_,i)=>!blocked(new V(i%59-29,0,Math.floor(i/59)-27),.54))
+ if(!walkable)walkable=Array.from({length:stride*(halfDepth*2+1)},(_,i)=>!blocked(new V(i%stride-halfWidth,0,Math.floor(i/stride)-halfDepth),.54))
  routes=new Int16Array(walkable.length).fill(9999)
  let start=cell(cam.position),queue=[start]
  routes[start]=0
  for(let i=0;i<queue.length;i++){
  let k=queue[i]
- for(let n of [k-59,k+59,k-1,k+1])if(walkable[n]&&routes[n]===9999){routes[n]=routes[k]+1;queue.push(n)}
+ for(let n of [k-stride,k+stride,k-1,k+1])if(walkable[n]&&routes[n]===9999){routes[n]=routes[k]+1;queue.push(n)}
  }
 }
 function practiceMove(v,j,t,dt){
@@ -703,9 +708,9 @@ function practiceMove(v,j,t,dt){
  let eye=pos.clone();eye.y=1.5
  let visible=clearPath(eye,p)
  if(!visible||distance>14){
- let k=cell(pos),choices=[k,k+1,k-1,k+59,k-59]
+ let k=cell(pos),choices=[k,k+1,k-1,k+stride,k-stride]
  let next=choices.reduce((a,b)=>routes[b]<routes[a]?b:a)
- if(next!==k)target.set(next%59-29,0,Math.floor(next/59)-27)
+ if(next!==k)target.set(next%stride-halfWidth,0,Math.floor(next/stride)-halfDepth)
  }
  let step=target.sub(pos).clampLength(0,dt*(2.35+j*.43))
  v.target.copy(pos)
@@ -730,14 +735,14 @@ function start(){
  modal.close();main.hidden=$('nav').hidden=$('#place').hidden=true;hud.hidden=renderer.domElement.hidden=false;$('#touch').hidden=!touch
  contact=false;duck=air=swing=0;crouch=false;lastHud='';$('#duck').textContent='Crouch';playing=true;lastRound=game.end;paused=false;keys={};shots=[];hits=[];pitch=vy=cool=0;signature=''
  let i=Object.keys(game.players).indexOf(id)
- let [x,z]=[[0,10],[0,-10],[12,0],[-12,0],[12,12],[-12,-12],[12,-12],[-12,12]][i]||[0,10]
- cam.position.set(x,1.65,z);spawnPoint=cam.position.clone();previousHP=3;knockout=0;$("#life").textContent="";yaw=Math.atan2(x,z)
+ let [x,z]=solo?[0,10]:[[0,28],[0,-28],[34,0],[-34,0],[24,23],[-24,-23],[24,-23],[-24,23]][i]||[0,10]
+ cam.position.set(x,1.65,z);spawnPoint=cam.position.clone();previousHP=maxHP;knockout=0;$("#life").textContent="";yaw=Math.atan2(x,z)
  const savedPos=player()?.pos
  if(!solo&&savedPos&&savedPos.every(Number.isFinite)&&!blocked(new V(savedPos[0],0,savedPos[2]),.38)){
  cam.position.set(savedPos[0],1.65,savedPos[2]);yaw=savedPos[3]
  }
  select(0)
- if(solo){routeTime=0;game.hearts=fillHearts();for(let a of Object.values(game.players))a.hp=3;let j=0;for(let k of ['a','b','c'])game.players[k].pos=[(j++-1)*4,1.65,-4,pi];network()}
+ if(solo){routeTime=0;game.hearts=fillHearts();for(let a of Object.values(game.players))a.hp=maxHP;let j=0;for(let k of ['a','b','c'])game.players[k].pos=[(j++-1)*4,1.65,-4,pi];network()}
  // Upload scene resources before starting the controls countdown.
  cam.rotation.set(pitch,yaw,0,'YXZ')
  held.position.set(Math.min(.49,cam.aspect*.31),-.25,-.68)
@@ -876,16 +881,16 @@ function swingContact(){
  best=dist;hit=[k,point]
  }
  }
- if(hit)tagPlayer(n,...hit)
+ if(hit)tagPlayer(n,...hit,index)
 }
 function blocked(p,r){
- return Math.abs(p.x)>29-r||Math.abs(p.z)>27-r||blocks.some(([x,z,w,d,h])=>p.y<h+r&&Math.abs(p.x-x)<w/2+r&&Math.abs(p.z-z)<d/2+r)
+ return Math.abs(p.x)>halfWidth-r||Math.abs(p.z)>halfDepth-r||blocks.some(([x,z,w,d,h,base=0])=>p.y>=base-r&&p.y<h+r&&Math.abs(p.x-x)<w/2+r&&Math.abs(p.z-z)<d/2+r)
 }
 function clearPath(from,to){
  let delta=to.clone().sub(from)
- for(let [x,z,w,d,h] of blocks){
+ for(let [x,z,w,d,h,base=0] of blocks){
  let lo=0,hi=1
- for(let [a,b,min,max] of [[from.x,delta.x,x-w/2,x+w/2],[from.z,delta.z,z-d/2,z+d/2],[from.y,delta.y,0,h]]){
+ for(let [a,b,min,max] of [[from.x,delta.x,x-w/2,x+w/2],[from.z,delta.z,z-d/2,z+d/2],[from.y,delta.y,base,h]]){
  if(Math.abs(b)<1e-6){if(a<min||a>max){lo=2;break}continue}
  let u=(min-a)/b,v=(max-a)/b
  lo=Math.max(lo,Math.min(u,v));hi=Math.min(hi,Math.max(u,v))
@@ -895,8 +900,8 @@ function clearPath(from,to){
  }
  return true
 }
-function tagPlayer(n,k,p){
- if(solo){if(!damage(game.players[k],time()))return;player().score++}else hits.push([n,k])
+function tagPlayer(n,k,p,type){
+ if(solo){if(!damage(game.players[k],time(),type))return;player().score++}else hits.push([n,k])
  burst(p);flash('+1  '+game.players[k].name);tone(850)
 }
 function burst(p){
@@ -904,18 +909,18 @@ function burst(p){
 }
 function physics(dt){
  balls=balls.filter(b=>{
- let p=b.g.position;b.age+=dt;b.vel.y-=7*dt;p.addScaledVector(b.vel,dt);b.g.rotation.x+=dt*9;b.g.rotation.z+=dt*4
- if(p.y<.05||blocked(p,[.14,.21,.09][b.type])||b.age>3)return recycle(b)
+ let p=b.g.position,origin=p.clone();b.age+=dt;b.vel.y-=7*dt;p.addScaledVector(b.vel,dt);b.g.rotation.x+=dt*9;b.g.rotation.z+=dt*4
+ if(p.y<.05||blocked(p,[.14,.21,.09][b.type])||b.age>3||(dt>.012&&!clearPath(origin,p)))return recycle(b)
  if(b.k===id){
  for(let [k,v] of Object.entries(avatars)){
  if(!v.g.visible)continue
  let t=v.g.position
  let high=2.16*v.height
  if(p.y<t.y+high+.1&&p.y>t.y-.1&&Math.hypot(p.x-t.x,p.z-t.z)<[.61,.76,.54][b.type]&&clearPath(p,new V(t.x,Math.min(t.y+high,p.y),t.z))){
- tagPlayer(b.n,k,p);return recycle(b)
+ tagPlayer(b.n,k,p,b.type);return recycle(b)
  }
  }
- }else if(solo&&p.distanceTo(cam.position)<.68&&p.y<cam.position.y+.42&&clearPath(p,cam.position)&&damage(player(),time())){game.players[b.k].score++;flash(game.players[b.k].name+' tagged you!');burst(p);return recycle(b)}
+ }else if(solo&&p.distanceTo(cam.position)<.68&&p.y<cam.position.y+.42&&clearPath(p,cam.position)&&damage(player(),time(),b.type)){game.players[b.k].score++;flash(game.players[b.k].name+' tagged you!');burst(p);return recycle(b)}
  return true})
  effects=effects.filter(o=>{o.g.position.addScaledVector(o.v,dt);o.v.y-=12*dt;o.g.rotation.z+=dt*10;if((o.age+=dt)>.55)return dispose(o.g),false;return true})
 }

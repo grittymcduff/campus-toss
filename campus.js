@@ -1,17 +1,26 @@
 // One shared ground atlas. Coordinates use the same metres and axes as player movement.
 export function quad(c,random){
- c.scale(32,32);c.translate(32,32)
+ c.scale(2048/96,2048/96);c.translate(48,48)
  const rect=(color,x,z,w,d)=>{c.fillStyle=color;c.fillRect(x-w/2,z-d/2,w,d)}
  function circle(color,x,z,r){
   c.fillStyle=color;c.beginPath();c.arc(x,z,r,0,Math.PI*2);c.fill()
  }
  const both=[-1,1],stone='#e5d7c3',road='#526078'
- for(let x=-32;x<32;x+=2)rect(x%4?'#88bf42':'#95c94c',x+1,0,2,64)
- for(let i=0;i<54000;i++)rect(i%2?'#ffec8070':'#34592442',60*random()-30,56*random()-28,.035,.04+.13*random())
+ for(let x=-48;x<48;x+=2)rect(x%4?'#88bf42':'#95c94c',x+1,0,2,96)
+ for(let i=0;i<80000;i++)rect(i%2?'#ffec8070':'#34592442',84*random()-42,76*random()-38,.035,.04+.13*random())
+ // Twin looping running lanes link the broadcast halls and outer gardens.
+ for(const [radius,color] of [[6,'#fff3db'],[5.85,'#bd624d'],[4.65,'#f6ddbe'],[4.57,'#c16a51'],[3.38,'#fff2cd'],[3.22,'#87ba42']]){
+  c.fillStyle=color;c.beginPath();c.roundRect(-30-radius,-28-radius,60+radius*2,56+radius*2,radius+3);c.fill()
+ }
+ for(const s of both){
+  rect(stone,0,s*32,3.12,12)
+  rect(stone,s*34,0,3.12,60)
+  rect(stone,s*40,0,4.2,3.12)
+ }
  // Slab seams and a band of warm brick against the grass.
  for(const k of [0,-12,12]){
   for(const [w,color] of [[3.42,'#527040'],[3.36,'#bc7654'],[3.05,'#fff2da'],[2.94,stone]]){
-   rect(color,k,0,w,56);rect(color,0,k,60,w)
+   rect(color,k,0,w,76);rect(color,0,k,84,w)
   }
   for(let i=-28;i<=28;i+=2){
    rect('#ac9e91',k,i,2.94,.035);rect('#ac9e91',i,k,.035,2.94)
@@ -23,10 +32,10 @@ export function quad(c,random){
    let x=12*s,z=12*j
    rect('#cc8660',x,z,3.35,3.35);rect('#fff2db',x,z,3.08,3.08);rect(stone,x,z,2.96,2.96)
   }
-  rect('#f0dbb3',0,s*19,60,6.4);rect(road,0,s*19,60,6)
+  rect('#f0dbb3',0,s*19,84,6.4);rect(road,0,s*19,84,6)
   for(let j of both){
-   rect('#fac565',0,s*19+.1*j,60,.09)
-   rect('#f2eddb',0,s*19+2.65*j,60,.07)
+   rect('#fac565',0,s*19+.1*j,84,.09)
+   rect('#f2eddb',0,s*19+2.65*j,84,.07)
    rect(road,j*12,s*19,3.6,6)
    for(let i=-2;i<=2;i++)rect('#fff4df',j*12,s*19+i*1.01,2.9,.5)
   }
@@ -46,7 +55,7 @@ export function quad(c,random){
  }
  circle('#153450',0,0,.34);circle('#ffe5a6',0,0,.21)
  c.restore()
- for(let i=0;i<54000;i++)rect(i%2?'#fff4d124':'#40262119',60*random()-30,56*random()-28,.035+.056*random(),.041)
+ for(let i=0;i<80000;i++)rect(i%2?'#fff4d124':'#40262119',84*random()-42,76*random()-38,.035+.056*random(),.041)
  for(let i=0;i<900;i++){
   const x=(i%2?1:-1)*(2+random()*9),z=(i%3?1:-1)*(1+random()*10)
   if(Math.abs(x-6)+Math.abs(z-6)<5||Math.abs(x+6)+Math.abs(z+6)<5){
@@ -56,8 +65,9 @@ export function quad(c,random){
  }
 }
 export function paintShadows(c,blocks,soft){
- c.save();c.scale(32,32);c.translate(32,32)
- for(const [x,z,w,d,h] of blocks){
+ c.save();c.scale(2048/96,2048/96);c.translate(48,48)
+ for(const [x,z,w,d,h,base] of blocks){
+  if(base)continue
   c.shadowBlur=soft?12:7;c.shadowColor='#142745a0'
   c.fillStyle='#182e4880';c.fillRect(x-w/2,z-d/2,w,d)
   if(!soft)continue
@@ -92,8 +102,8 @@ export function atmosphere(c,random){
   }
  }
 }
-export const wings=['BRISTOL CAMPUS','BROADCAST CENTER','CREATIVE LAB','SPORTS STUDIO','STUDIO A','STUDIO B','STUDIO C','STUDIO D']
-export const accents=['#09b8b3','#ed7041','#8672d8','#258bd5','#009c97','#df6041','#7061c9','#1576b8']
+export const wings=['BRISTOL CAMPUS','BROADCAST CENTER','CREATIVE LAB','SPORTS STUDIO','STUDIO A','STUDIO B','STUDIO C','STUDIO D','EAST HALL','WEST HALL']
+export const accents=['#09b8b3','#ed7041','#8672d8','#258bd5','#009c97','#df6041','#7061c9','#1576b8','#00b7bc','#f67734']
 export function directory(c){
  c.textAlign='center';c.textBaseline='middle'
  wings.forEach((name,i)=>{
@@ -101,7 +111,77 @@ export function directory(c){
   c.fillStyle='#122e4c';c.fillRect(0,y,1024,128)
   c.fillStyle=accents[i];c.fillRect(0,y,120,128);c.fillRect(0,y+118,1024,10)
   c.fillStyle='#ffffff'
-  c.font='900 italic 74px sans-serif';c.fillText(i<4?'0'+(i+1):name.slice(-1),60,y+62,102)
+  c.font='900 italic 74px sans-serif';c.fillText(i<4?'0'+(i+1):i>7?name[0]:name.slice(-1),60,y+62,102)
   c.font='900 italic 88px sans-serif';c.fillText(name,570,y+63,848)
  })
+}
+
+// Walk-through broadcast halls, with one wide entrance on each elevation.
+// The sixth collider value is a lower bound for overhead structures.
+export const halfWidth=42,halfDepth=38
+export function perimeter(B,blocks,label,tree){
+ function solid(color,x,z,w,d,h,base=0){
+  blocks.push([x,z,w,d,h,base])
+  B(color,x,(base+h)/2,z,w,h-base,d)
+ }
+ for(const i of [-1,1]){
+  const x=i*34,accent=i>0?0x00bec1:0xff7d38,navy=0x173451
+  const name=i>0?8:9
+  // Colored guide lines meet in the center of each hall.
+  B(0x70849b,x,.012,0,10,.024,18)
+  B(0x304865,x,.03,0,3.42,.012,18)
+  B(0x304865,x,.04,0,10,.012,3.42)
+  solid(0x263951,x,0,10.8,18.8,4.87,4.55)
+  B(0xfff2dc,x,4.97,0,10.9,.21,18.9)
+  B(0x59738a,x,5.37,0,4.4,.65,6)
+  for(const j of [-1,1]){
+   B(accent,x+j*1.63,.06,0,.09,.015,18)
+   B(accent,x,.06,j*1.63,10,.015,.09)
+   for(const k of [-1,1]){
+    // Short and long wall segments leave a 3.6 m opening.
+    const X=x+j*5,Z=k*5.4
+    solid(0xd7dfde,X,Z,.48,7.2,4.55)
+    solid(0xe4e9e6,x+j*3.4,k*9,3.2,.48,4.55)
+    B(0x24607b,X+j*.25,2.34,Z,.06,2.04,6.8)
+    B(0x173852,X+j*.27,2.94,Z,.06,.085,6.8)
+    for(let n=-1;n<=1;n++)B(navy,X+j*.28,2.32,Z+n*1.7,.06,2.06,.085)
+    B(0x34546b,X-j*.25,1,Z,.045,2,7.19)
+    B(accent,X-j*.28,2,Z,.05,.15,7.19)
+    B(accent,X,1.65,k*1.88,.64,3.3,.16)
+    B(accent,x+j*1.88,1.65,k*9,.16,3.3,.64)
+    B(navy,x+j*4.8,2.27,k*8.91,.92,4.54,.92)
+    B(0xfff7c1,x+j*2.6,4.49,k*4,.32,.11,5.8)
+   }
+   solid(navy,x+j*5,0,.5,3.6,4.55,3.3)
+   solid(navy,x,j*9,3.6,.5,4.55,3.3)
+   B(navy,x+j*5.28,3.94,0,.12,1.22,6.7)
+   B(navy,x,3.94,j*9.28,6.7,1.22,.12)
+   label(name,x+j*5.36,3.94,0,6.54,1.07,j*Math.PI/2)
+   label(name,x,3.94,j*9.36,6.54,1.07,j<0?Math.PI:0)
+   B(accent,x+j*5.38,3.32,0,.46,.12,6.85)
+   B(accent,x,3.32,j*9.38,6.85,.12,.46)
+   // Two edit desks and staggered full-height equipment racks flank the lanes.
+   solid(navy,x+j*2.92,j*3.6,2.66,1.16,1.36)
+   B(0xf3d6a6,x+j*2.92,1.31,j*3.6,2.74,.12,1.23)
+   B(accent,x+j*2.92,.94,j*3.6,2.68,.12,1.18)
+   solid(0x1b2c41,x-j*3,j*5.7,1.65,1.42,2.78)
+   for(let q=0;q<5;q++){
+    B(0x405974,x-j*3,.4+q*.48,j*5.7,1.67,.32,1.45)
+    B(accent,x-j*2.52,.4+q*.48,j*5.7,.43,.08,1.47)
+   }
+   // Outer lanes have alternating tall and crouch-height islands.
+   const z=j*30
+   for(const [u,v,w,d,h] of [[8,31,5,1.1,1.3],[23,28,1.25,5,2.55],[32,33,5,1.2,1.3],[38,23,1.3,4,1.31],[32,15,3.6,1.1,1.35]]){
+    solid(h>2?navy:0xac6145,i*u,j*v,w,d,h)
+    B(h>2?accent:0xffedd2,i*u,h-.08,j*v,w+.09,.16,d+.09)
+   }
+   tree(i*16,z,1+(i===j?1:0));blocks.push([i*16,z,.55,.55,3.45])
+   tree(i*28,j*25,i===j?0:1);blocks.push([i*28,j*25,.55,.55,3.45])
+   // Covered team benches at the ends of the track.
+   solid(navy,i*27,j*35,4.8,.42,2.55)
+   B(accent,i*27,2.56,j*34.4,5,.18,1.82)
+   B(0xf7c580,i*27,.52,j*34.6,4.75,.17,.64)
+   blocks.push([i*27,j*34.6,4.75,.64,.6])
+  }
+ }
 }

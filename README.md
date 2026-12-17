@@ -8,6 +8,12 @@ A browser game for one to eight players. Play solo against bots or create a room
 
 Click to capture the mouse and click again to throw or swing. Use WASD to move, Space to jump, tap Ctrl to toggle crouch, and 1–4 or the wheel to change items. Press F or right-click for a close tag with the current item. Esc opens scores and room invites. Touch controls appear on mobile.
 
+## Halls and health
+
+East Hall and West Hall sit along the outer track. Each has four open doorways, low counters for crouching and tall equipment racks. The arena measures 84 by 76 metres.
+
+Each round starts at 100 HP. Mouse hits cost 18 HP, football hits 35, laptop hits 52 and cricket bat hits 80. A close swing uses the same damage as a throw with that item. Each tag scores one point. Eight hearts are scattered across the map. Each restores up to 35 HP and reappears at another location after 8.5 seconds. At zero HP you respawn after three seconds.
+
 ## Players and reconnects
 
 Choose Customize beside your name to update your shirt, skin tone, hair or accessories. Your browser saves your choices. Reopen the same room on the same browser and site to recover from a dropped connection. The server reserves your place through the round while the clock keeps running. Leaving explicitly releases your place. Rooms expire after 24 hours without activity.
