@@ -111,3 +111,31 @@ for(const l of ladders){
  }
 }
 console.log('Reversible ladder paths and deck clearance passed')
+
+import {cars,carBounds,carFloor,hood,cabin,mantleTarget,vault,colliderIndex,intersects} from './terrain.js'
+import {halfWidth,halfDepth,perimeter} from './campus.js'
+assert.equal(halfWidth*halfDepth*4,84*76*1.25)
+const shapes=cars.flatMap(carBounds)
+const noop=()=>({rotation:{}})
+perimeter(noop,shapes,noop,noop,noop)
+const local=colliderIndex(shapes)
+for(const {x,z} of cars){
+ assert.equal(carFloor(x-1.76,z),hood)
+ assert.equal(carFloor(x,z),cabin)
+ assert(intersects(local(x,z),x,z,.09,1.17,1.35))
+ assert(!intersects(local(x,z),x,z,.09,1.60,1.78))
+ for(const [dx,dz] of [[2.61,0],[-2.61,0],[0,1.5],[0,-1.5]]){
+  const p={x:x+dx,y:0,z:z+dz}
+  const goal=mantleTarget(p,Math.atan2(dx,dz))
+  assert(goal?.car)
+  const climb={...goal,elapsed:0,startX:p.x,startZ:p.z,startY:0}
+  for(let f=0;f<45;f++)if(vault(p,climb,1/60))break
+  assert.equal(p.y,cabin)
+  assert.equal(carFloor(p.x,p.z),cabin)
+  assert(Math.abs(p.z-z)<.85)
+ }
+}
+for(const [x,z,h] of [[42.8,7,1],[-44.6,-13,1.7],[38.8,8.91,2],[27,34.4,2.6],[32,38.4,1],[37,3.6,1.2]]){
+ assert(intersects(local(x,z),x,z,.09,h-.09,h+.09))
+}
+console.log('Map area, six cars, mantle routes and solid cover passed')

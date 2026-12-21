@@ -8,20 +8,38 @@ export function quad(c,random){
  }
  const both=[-1,1],stone='#e5d7c3',road='#526078'
  for(let x=-48;x<48;x+=2)rect(x%4?'#88bf42':'#95c94c',x+1,0,2,96)
- for(let i=0;i<80000;i++)rect(i%2?'#ffec8070':'#34592442',84*random()-42,76*random()-38,.035,.04+.13*random())
+ for(let i=0;i<80000;i++)rect(i%2?'#ffec8070':'#34592442',95*random()-47.5,84*random()-42,.035,.04+.13*random())
  // Twin looping running lanes link the broadcast halls and outer gardens.
  for(const [radius,color] of [[6,'#fff3db'],[5.85,'#bd624d'],[4.65,'#f6ddbe'],[4.57,'#c16a51'],[3.38,'#fff2cd'],[3.22,'#87ba42']]){
   c.fillStyle=color;c.beginPath();c.roundRect(-30-radius,-28-radius,60+radius*2,56+radius*2,radius+3);c.fill()
  }
  for(const s of both){
-  rect(stone,0,s*32,3.12,12)
+  rect(stone,0,s*34,3.12,16)
   rect(stone,s*34,0,3.12,60)
-  rect(stone,s*40,0,4.2,3.12)
+  rect(stone,s*43,0,10,3.12)
+ }
+ // A continuous tiled walk and two marked loading bays.
+ for(const s of both){
+  for(const [w,color] of [[4.9,'#aab0a9'],[4.52,'#ddd5c7']]){
+   rect(color,0,s*38.4,91,w);rect(color,s*43.3,0,w,77)
+  }
+  for(let k=-42;k<=42;k+=2)rect('#beb8b2',k,s*38.4,.05,4.52)
+  rect('#465b73',s*43.4,0,6.4,32)
+  for(const j of both){
+   c.save();c.translate(s*43.4,j*2.6);if(j>0)c.rotate(Math.PI)
+   c.fillStyle='#f9e8b1';c.font='900 .86px sans-serif';c.textAlign='center';c.fillText(s>0?'BAY 01':'BAY 02',0,0);c.restore()
+   rect('#ffd160',s*43.4,j*10,5.6,.12)
+   rect('#ffd160',s*43.4,j*4,5.6,.12)
+   for(let m=0;m<10;m++){
+    c.save();c.translate(s*43.4-2.36+m*.51,j*15.16);c.rotate(.44)
+    rect('#ffc13d',0,0,.24,1.12);c.restore()
+   }
+  }
  }
  // Slab seams and a band of warm brick against the grass.
  for(const k of [0,-12,12]){
   for(const [w,color] of [[3.42,'#527040'],[3.36,'#bc7654'],[3.05,'#fff2da'],[2.94,stone]]){
-   rect(color,k,0,w,76);rect(color,0,k,84,w)
+   rect(color,k,0,w,84);rect(color,0,k,95,w)
   }
   for(let i=-28;i<=28;i+=2){
    rect('#ac9e91',k,i,2.94,.035);rect('#ac9e91',i,k,.035,2.94)
@@ -33,10 +51,10 @@ export function quad(c,random){
    let x=12*s,z=12*j
    rect('#cc8660',x,z,3.35,3.35);rect('#fff2db',x,z,3.08,3.08);rect(stone,x,z,2.96,2.96)
   }
-  rect('#f0dbb3',0,s*19,84,6.4);rect(road,0,s*19,84,6)
+  rect('#f0dbb3',0,s*19,95,6.4);rect(road,0,s*19,95,6)
   for(let j of both){
-   rect('#fac565',0,s*19+.1*j,84,.09)
-   rect('#f2eddb',0,s*19+2.65*j,84,.07)
+   rect('#fac565',0,s*19+.1*j,95,.09)
+   rect('#f2eddb',0,s*19+2.65*j,95,.07)
    rect(road,j*12,s*19,3.6,6)
    for(let i=-2;i<=2;i++)rect('#fff4df',j*12,s*19+i*1.01,2.9,.5)
   }
@@ -56,7 +74,7 @@ export function quad(c,random){
  }
  circle('#153450',0,0,.34);circle('#ffe5a6',0,0,.21)
  c.restore()
- for(let i=0;i<80000;i++)rect(i%2?'#fff4d124':'#40262119',84*random()-42,76*random()-38,.035+.056*random(),.041)
+ for(let i=0;i<80000;i++)rect(i%2?'#fff4d124':'#40262119',95*random()-47.5,84*random()-42,.035+.056*random(),.041)
  for(let i=0;i<900;i++){
   const x=(i%2?1:-1)*(2+random()*9),z=(i%3?1:-1)*(1+random()*10)
   if(Math.abs(x-6)+Math.abs(z-6)<5||Math.abs(x+6)+Math.abs(z+6)<5){
@@ -119,8 +137,8 @@ export function directory(c){
 
 // Walk-through broadcast halls, with one wide entrance on each elevation.
 // The sixth collider value is a lower bound for overhead structures.
-export const halfWidth=42,halfDepth=38
-export function perimeter(B,blocks,label,tree){
+export const halfWidth=47.5,halfDepth=42
+export function perimeter(B,blocks,label,tree,O){
  function solid(color,x,z,w,d,h,base=0){
   blocks.push([x,z,w,d,h,base])
   B(color,x,(base+h)/2,z,w,h-base,d)
@@ -150,22 +168,22 @@ export function perimeter(B,blocks,label,tree){
     B(accent,X-j*.28,2,Z,.05,.15,7.19)
     B(accent,X,1.65,k*1.88,.64,3.3,.16)
     B(accent,x+j*1.88,1.65,k*9,.16,3.3,.64)
-    B(navy,x+j*4.8,2.27,k*8.91,.92,4.54,.92)
+    solid(navy,x+j*4.8,k*8.91,.92,.92,4.54)
     B(0xfff7c1,x+j*2.6,4.49,k*4,.32,.11,5.8)
    }
    solid(navy,x+j*5,0,.5,3.6,4.55,3.3)
    solid(navy,x,j*9,3.6,.5,4.55,3.3)
-   B(navy,x+j*5.28,3.94,0,.12,1.22,6.7)
-   B(navy,x,3.94,j*9.28,6.7,1.22,.12)
+   solid(navy,x+j*5.28,0,.12,6.7,4.55,3.33)
+   solid(navy,x,j*9.28,6.7,.12,4.55,3.33)
    label(name,x+j*5.36,3.94,0,6.54,1.07,j*Math.PI/2)
    label(name,x,3.94,j*9.36,6.54,1.07,j<0?Math.PI:0)
    B(accent,x+j*5.38,3.32,0,.46,.12,6.85)
    B(accent,x,3.32,j*9.38,6.85,.12,.46)
    // Two edit desks and staggered full-height equipment racks flank the lanes.
-   solid(navy,x+j*2.92,j*3.6,2.66,1.16,1.36)
+   solid(navy,x+j*2.92,j*3.6,2.74,1.23,1.37)
    B(0xf3d6a6,x+j*2.92,1.31,j*3.6,2.74,.12,1.23)
    B(accent,x+j*2.92,.94,j*3.6,2.68,.12,1.18)
-   solid(0x1b2c41,x-j*3,j*5.7,1.65,1.42,2.78)
+   solid(0x1b2c41,x-j*3,j*5.7,1.67,1.47,2.78)
    for(let q=0;q<5;q++){
     B(0x405974,x-j*3,.4+q*.48,j*5.7,1.67,.32,1.45)
     B(accent,x-j*2.52,.4+q*.48,j*5.7,.43,.08,1.47)
@@ -180,9 +198,53 @@ export function perimeter(B,blocks,label,tree){
    tree(i*28,j*25,i===j?0:1);blocks.push([i*28,j*25,.55,.55,3.45])
    // Covered team benches at the ends of the track.
    solid(navy,i*27,j*35,4.8,.42,2.55)
-   B(accent,i*27,2.56,j*34.4,5,.18,1.82)
+   solid(accent,i*27,j*34.4,5,1.82,2.65,2.47)
    B(0xf7c580,i*27,.52,j*34.6,4.75,.17,.64)
    blocks.push([i*27,j*34.6,4.75,.64,.6])
+  }
+ }
+ // Outer walk and service bays. Recessed handles and metal edges distinguish
+ // equipment cases from the old brick walls in the central lanes.
+ function flightCase(x,z,w,d,h,c){
+  solid(0x193245,x,z,w,d,h)
+  B(c,x,.53*h,z,w+.02,.71*h,d+.02)
+  for(const t of [-1,1]){
+   B(0xc3d3da,x,h*.5+t*h*.39,z,w+.045,.068,d+.045)
+   B(0x122739,x,.59*h,z+t*(d*.5+.021),.52,.23,.045)
+   B(0xdfe7dc,x,.61*h,z+t*(d*.5+.055),.37,.056,.04)
+   for(const k of [-1,1])B(0x9aafbe,x+t*(w/2-.04),h/2,z+k*(d/2-.04),.103,h,.103)
+  }
+ }
+ for(const i of [-1,1]){
+  const color=i>0?0x058c93:0xba5930
+  for(const j of [-1,1]){
+   flightCase(i*42.8,j*7,1.86,2.2,1.27,color)
+   flightCase(i*44.6,j*13,1.38,2.22,2.15,0x355870)
+   flightCase(i*32,j*38.4,2.75,1.24,1.29,color)
+   // Stepped, planted boundary at the two entrance forecourts.
+   const x=i*16,z=j*38.7
+   solid(0xad573a,x,z,5,1.54,1.04)
+   B(0xffe4bf,x,.96,z,5.12,.16,1.65)
+   B(0x3c883a,x,1.13,z,4.78,.35,1.31)
+   blocks.push([x,z,4.78,1.31,1.31,1.04])
+   for(let q=-3;q<=3;q++){
+    O(q%2?0x6da933:0x519d3b,x+q*.65,1.2,z,.53,.36,.67,0)
+    O(q%2?0xffda3d:0xff5261,x+q*.65,1.43,z-.38*j,.22,.16,.24,0)
+   }
+   B(0x774232,x,.16,z,5.03,.19,1.57)
+   for(let y of [.37,.61,.85])B(0xde986e,x,y,z,5.02,.023,1.56)
+   tree(i*40,j*34,1+(i===j?1:0))
+   blocks.push([i*40,j*34,.57,.57,3.45])
+   // Accent panels, inset cladding and waist-high stone skirting.
+   for(const n of [-1,1]){
+    const X=i*34+n*3.35,Z=j*9.27
+    B(0x405775,X,.44,Z,2.98,.88,.085)
+    for(let y of [1.12,2.92])B(0xb8c1bf,X,y,Z,2.88,.05,.065)
+    if(n===-i)continue
+    B(color,X,2.02,Z,1.65,1.39,.092)
+    B(0xe6f9ed,X,2.03,Z+j*.055,1.01,.14,.025)
+    for(const d of [-1,1])B(0xe6f9ed,X-n*.39,2.03+d*.15,Z+j*.056,.135,.53,.026).rotation.z=-n*d*.78
+   }
   }
  }
 }

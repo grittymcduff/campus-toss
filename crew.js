@@ -54,12 +54,15 @@ export function makeCrew(look,detail=false){
   let end=first+(rows.length-1)*n
   for(let j=1;j<n-1;j++)indices.push(first,first+j+1,first+j,end,end+j,end+j+1)
  }
+ const trimIndices=[]
  function add(b,c,geo,x,y,z,rz=0,rx=0,ry=0){
   const offset=points.length/3
   geo.rotateX(rx);geo.rotateY(ry);geo.rotateZ(rz);geo.translate(x,y,z)
   let a=geo.attributes.position
   for(let i=0;i<a.count;i++)vertex(a.getX(i),a.getY(i),a.getZ(i),c,b)
-  for(let i=0;i<(geo.index?.count||a.count);i++)indices.push(offset+(geo.index?geo.index.getX(i):i))
+  geo.computeBoundingSphere()
+  const dest=!detail&&geo.boundingSphere.radius<.094?trimIndices:indices
+  for(let i=0;i<(geo.index?.count||a.count);i++)dest.push(offset+(geo.index?geo.index.getX(i):i))
   geo.dispose()
  }
  const orb=(b,c,x,y,z,w,h,d,rz=0,rx=0,round=false)=>add(b,c,new T.SphereGeometry(1,round?(detail?16:10):(detail?9:6),round?(detail?10:7):(detail?6:4)).scale(w,h,d),x,y,z,rz,rx)
@@ -199,7 +202,8 @@ export function makeCrew(look,detail=false){
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(ids,4))
  geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
- geo.setIndex(indices);geo.computeVertexNormals()
+ geo.userData.distantCount=indices.length
+ geo.setIndex(indices.concat(trimIndices));geo.computeVertexNormals()
  const mesh=new T.SkinnedMesh(geo,new T.MeshLambertMaterial({vertexColors:true}))
  mesh.name=profiles[role][0]
  mesh.add(root);mesh.bind(new T.Skeleton(bones))
