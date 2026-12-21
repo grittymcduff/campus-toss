@@ -43,8 +43,9 @@ await Promise.all(ids.slice(0,8).map((_,i)=>call(i,'poll',{pos:[i,1,2,3]})))
 queries=0
 for(let frame=1;frame<=100;frame++){
  now+=60
- let games=await Promise.all(ids.slice(0,8).map((_,i)=>call(i,'poll',{pos:[i,1,frame,3,i%2],pickup:false})))
+ let games=await Promise.all(ids.slice(0,8).map((_,i)=>call(i,'poll',{pos:[i,1,frame,3,i%2],tick:frame*60+i,pickup:false})))
  for(let i=0;i<8;i++)assert.deepEqual(games[7].players[ids[i]].pos,[i,1,frame,3,i%2])
+ for(let i=0;i<8;i++)assert.equal(games[7].players[ids[i]].tick,frame*60+i)
 }
 assert.equal(queries,800)
 console.log('800 moves in',queries,'SQL queries')
@@ -184,3 +185,52 @@ assert.deepEqual([0,1,2].map(t=>hitPower(t,4.572)),[34,51,18])
 assert.deepEqual([0,1,2].map(t=>hitPower(t,22.86)),[32,47,16])
 for(const d of [45.72,100,120])assert.deepEqual([0,1,2,3,4,5,6].map(t=>hitPower(t,d)),[28,42,14,80,35,52,18])
 console.log('Range falloff, cap, full melee damage and duplicate hits passed')
+
+import {Motion} from './motion.js'
+{
+ const m=new Motion()
+ const sample=(tick,x,yaw=0,duck=0)=>({tick,time:tick+800,pos:[x,1.65-.84*duck,0,yaw,duck]})
+ assert(m.push(sample(100,0,3.1),0))
+ m.push(sample(180,.4,-3.1,1),80)
+ const mid=m.read(105)
+ assert(Math.abs(mid.yaw-Math.PI)<.02&&mid.duck>.4&&mid.duck<.6&&Math.abs(mid.y)<1e-5)
+ m.push(sample(180,.4),110);m.push(sample(120,3),120)
+ assert.equal(m.frames.length,2)
+ const idle=m.read(600)
+ assert(idle.dx>0&&idle.dx<.53&&idle.x===.4)
+ assert(m.push(sample(240,28),605))
+ assert.equal(m.read(605).x,28)
+ assert(m.push(sample(300,28.2),610,true))
+ assert(m.push({time:1150,pos:[1,1.65,2,0]},620))
+}
+// Compare frame-to-frame speed error at 60 Hz on the same synthetic run.
+// Send every 60 ms, vary both network legs and skip every 13th sample.
+{
+ const m=new Motion(),dt=1000/60
+ let old=0,current=0,last,velocity=0,before=0,after=0
+ for(let frame=0,n=0;frame<600;frame++){
+  const now=frame*dt
+  while(true){
+   const tick=n*60,time=tick+[12,33,14,29,18][n%5],arrival=time+[18,31,16,27][n%4]
+   if(arrival>now)break
+   if(++n%13===0)continue
+   const x=tick*.005
+   m.push({tick,time,pos:[x,1.65,0,0]},arrival)
+   velocity=last?(x-last.x)/(time-last.time):0
+   if(velocity>.009)velocity=0
+   last={x,time,arrival}
+  }
+  if(!last)continue
+  const target=last.x+velocity*Math.min(140,now-last.arrival+25)
+  const s=m.read(now)
+  const a=(target-old)*(1-Math.exp(-23*dt/1000))
+  const b=(s.x+s.dx-current)*(1-Math.exp(-36*dt/1000))
+  old+=a;current+=b
+  if(frame>=60){
+   before+=(a*60-5)**2;after+=(b*60-5)**2
+   assert(Math.abs(current-now*.005)<1)
+  }
+ }
+ console.log('Speed RMS error (m/s)',Math.sqrt(before/540),Math.sqrt(after/540))
+ assert(after<before*.25)
+}

@@ -1,3 +1,4 @@
+import {Motion} from './motion.js'
 import {rounded,windshield,foliage,curtainWall} from './landscape.js'
 import {cars,carBounds,carFloor,hood,cabin,mantleTarget,vault,colliderIndex,intersects} from './terrain.js'
 import {deck,onDeck,nearby,traverse,ladders} from './roofs.js'
@@ -168,7 +169,7 @@ async function sync(action='poll'){
  clearTimeout(timer);busy=true
  let gen=generation,begin=Date.now(),delay=500
  try{
- let r=await fetch(syncURL,{method:'POST',body:JSON.stringify({modern:true,code,id,secret,name,action,minutes,look:outfit,pos:playing?position():null,pickup:!!nearHeart(),shots,hits}),signal:AbortSignal.timeout(5000)})
+ let r=await fetch(syncURL,{method:'POST',body:JSON.stringify({modern:true,code,id,secret,name,action,minutes,look:outfit,pos:playing?position():null,tick:Math.round(performance.timeOrigin+lastFrame),pickup:!!nearHeart(),shots,hits}),signal:AbortSignal.timeout(5000)})
  let data=await r.json()
  if(gen!==generation)return
  if(!r.ok){if(r.status===404||r.status===403){
@@ -734,7 +735,7 @@ function avatar(k,a,i){
  let bat=group(rig.joints[0].hand,0,-.078,.026)
  bat.visible=false;bat.scale.setScalar(1.2)
  let prop=item(bat,3);prop.rotation.x=1.38
- return avatars[k]={g,tag,bat,prop,propIndex:3,rig,travel:new V(),target:new V(),velocity:new V(),last:0,ready:0,duck:0,swing:0}
+ return avatars[k]={g,tag,bat,prop,propIndex:3,rig,travel:new V(),target:new V(),predicted:new V(),motion:new Motion(),last:0,ready:0,duck:0,swing:0}
 }
 let drops=[],spawnPoint,previousHP=maxHP,knockout=0
 function heartPickup(){
@@ -786,18 +787,16 @@ function network(){
  avatars[k].tag.remove();dispose(avatars[k].g);delete avatars[k]
  }
  let v=avatars[k]||avatar(k,a,i);v.style=JSON.stringify(a.look)
- let next=new V(...a.pos)
- v.duck=a.pos[4]||0;next.y-=1.65-.84*v.duck
- let elapsed=solo?1:(a.time-(v.stamp||0))/1000
- if(elapsed>0){
- v.velocity.subVectors(next,v.target).divideScalar(elapsed)
- v.velocity.y=0
- if(elapsed>.35||v.velocity.length()>9)v.velocity.set(0,0,0)
- v.target.copy(next);v.stamp=a.time;v.received=performance.now()
+ const visible=!(a.out>time())
+ if(solo||v.motion.push(a,performance.now(),visible&&!v.g.visible)){
+  v.duck=a.pos[4]||0
+  v.target.fromArray(a.pos);v.target.y-=1.65-.84*v.duck
+  v.g.position.copy(v.target)
+  v.g.rotation.y=a.pos[3]+pi
+  v.height=1-.445*v.duck
  }
- v.height=1-.445*v.duck
- if(!v.ready)v.g.position.copy(v.target)
- v.g.visible=!(a.out>time());v.ready=solo?performance.now()+5000+i*1100:1;v.g.rotation.y=a.pos[3]+pi
+ v.g.visible=visible
+ if(solo)v.ready=performance.now()+5000+i*1100
  for(let s of a.shots||[])if(s[0]>v.last){
  v.last=s[0]
  if(s[1]>=3){
@@ -1242,10 +1241,16 @@ function frame(now){
  }
  let goal=v.target
  if(!solo){
- let predicted=v.target.clone().addScaledVector(v.velocity,Math.min(.14,Math.max(0,(now-v.received+ping*.5)/1000)))
- if(!walkingBlocked(predicted.x,predicted.z,predicted.y+.01)&&clearPath(goal,predicted))goal=predicted
+ const pose=v.motion.read(now)
+ goal.set(pose.x,pose.y,pose.z)
+ if(pose.dx||pose.dz){
+  const predicted=v.predicted.set(pose.x+pose.dx,pose.y,pose.z+pose.dz)
+  if(!walkingBlocked(predicted.x,predicted.z,predicted.y+.01)&&clearPath(goal,predicted))goal=predicted
  }
- const factor=solo?1:1-Math.exp(-23*dt)
+ v.g.rotation.y=pose.yaw+pi
+ v.duck=pose.duck;v.height=1-.445*v.duck
+ }
+ const factor=solo?1:1-Math.exp(-36*dt)
  v.travel.subVectors(goal,v.g.position);v.travel.y=0
  const speed=dt>0?v.travel.length()*factor/dt:0
  v.travel.normalize().applyAxisAngle(up,-v.g.rotation.y)

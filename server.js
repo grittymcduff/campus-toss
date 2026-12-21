@@ -11,7 +11,7 @@ function snapshot(game,id,now,modern){
   delete a.secret
   if(!modern)a.hp=Math.ceil(a.hp*3/maxHP)
   const move=game.motion?.[key]
-  if(move){a.time=move.t;a.pos=move.p}
+  if(move){a.time=move.t;a.pos=move.p;a.tick=move.tick}
   if(a.time<now-15000)delete game.players[key]
   else if(key!==id)a.shots=a.shots.filter(s=>s[9]==null||s[9]>now-3000)
  }
@@ -19,7 +19,7 @@ function snapshot(game,id,now,modern){
  return send({...game,now,me:id})
 }
 export async function sync(req,db){
- const {id,code,action,name,pos,shots=[],hits=[],pickup=true,modern=false,secret="",look,minutes}=await req.json(),now=Date.now()
+ const {id,code,action,name,pos,tick,shots=[],hits=[],pickup=true,modern=false,secret="",look,minutes}=await req.json(),now=Date.now()
  if(typeof secret!=='string'||secret.length>64)return send('Invalid session',400)
  if(!/^[A-Z0-9]{5}$/.test(code)||!/^[-a-f0-9]{36}$/.test(id))return send('Invalid room or player',400)
  const run=(query,...values)=>db.prepare(query).bind(...values)
@@ -29,12 +29,14 @@ export async function sync(req,db){
  if(!r.meta.changes)return send('Room code taken. Try again.',409)
  }
  const moving=Array.isArray(pos)&&pos.every(Number.isFinite)&&[4,5].includes(pos.length)
+ // Frame timestamps are for remote animation only. Server time controls gameplay.
+ const sample={t:now,p:pos,tick:Number.isSafeInteger(tick)&&tick>0?tick:undefined}
  const path='$.motion."'+id+'"',member='$.players."'+id+'"'
  // Keep frequent movement writes independent of room membership and scoring.
  if(moving&&action==='poll'&&!shots.length&&!hits.length&&!pickup){
  const row=await run(`UPDATE rooms SET updated=?,state=json_set(state,?,json(?))
  WHERE code=? AND updated>=? AND json_extract(state,'$.end')>?
- AND json_extract(state,?)>0 AND coalesce(json_extract(state,?),'')=? RETURNING state`,now,path,JSON.stringify({t:now,p:pos}),code,now-86400000,now,member+'.hp',member+'.secret',secret).first()
+ AND json_extract(state,?)>0 AND coalesce(json_extract(state,?),'')=? RETURNING state`,now,path,JSON.stringify(sample),code,now-86400000,now,member+'.hp',member+'.secret',secret).first()
  if(row)return snapshot(JSON.parse(row.state),id,now,modern)
  }
  for(let attempt=0;attempt<8;attempt++){
@@ -91,7 +93,7 @@ export async function sync(req,db){
  let result=await run(`UPDATE rooms SET updated=?,state=json_patch(
  json_set(?,'$.motion',CASE WHEN ? THEN json('{}') ELSE json(COALESCE(json_extract(state,'$.motion'),'{}')) END),
  json_object('motion',json_object(?,json(?))))
- WHERE code=? AND json_remove(state,'$.motion')=? RETURNING state`,now,next,+reset,id,JSON.stringify(game.end>now&&!reset&&p[id]&&(moving||motion[id])?{t:now,p:moving?pos:motion[id].p}:null),code,row.base).first()
+ WHERE code=? AND json_remove(state,'$.motion')=? RETURNING state`,now,next,+reset,id,JSON.stringify(game.end>now&&!reset&&p[id]&&(moving||motion[id])?(moving?sample:{...motion[id],t:now}):null),code,row.base).first()
  if(result)return snapshot(JSON.parse(result.state),id,now,modern)
  }
  return send('Busy',503)
