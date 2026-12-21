@@ -37,7 +37,7 @@ function customize(){
  modal.classList.add('studio')
  popup(`<div class="studioTop"><h2>Choose your player</h2><button aria-label="Close" id="closeStudio">×</button></div>
  <div class="studioBody"><div class="leftPane">
- <div id="stage"><div id="model"></div><div class="turnInfo">Drag to rotate</div></div>
+ <div id="stage"><div id="model"></div><button id="zoomCrew" aria-pressed="false">Close-up</button><div class="turnInfo">Drag to rotate</div></div>
  <div class="choices" id="motion">${['Idle','Run','Duck','Throw'].map((n,i)=>'<button aria-pressed="'+(i===0)+'">'+n+'</button>').join('')}</div>
  </div><div class="wardrobe">
  <div id="people">${profiles.map(([n,job,p],i)=>'<button data-role="'+i+'"><span>'+n+'</span><small>'+job+'</small></button>').join('')}</div>
@@ -62,6 +62,16 @@ function customize(){
   studioRenderer??=new T.WebGLRenderer({alpha:true,antialias:true})
   mount.appendChild(studioRenderer.domElement)
  }catch{mount.textContent='Enable WebGL to see your player.'}
+ const zoom=$('#zoomCrew')
+ let portraitMode=false
+ zoom.onpointerdown=e=>e.stopPropagation()
+ zoom.onclick=()=>{
+  portraitMode=!portraitMode
+  zoom.setAttribute('aria-pressed',String(portraitMode))
+  zoom.textContent=portraitMode?'Full body':'Close-up'
+  stage.classList.toggle('portraitMode',portraitMode)
+  width=0
+ }
  const turn=e=>{if(drag!==null){angle+=(e.clientX-drag)*.016;drag=e.clientX}}
  stage.onpointerdown=e=>{drag=e.clientX;stage.setPointerCapture(e.pointerId)}
  stage.onpointermove=turn;stage.onlostpointercapture=()=>drag=null
@@ -94,11 +104,15 @@ function customize(){
   if(width!==mount.clientWidth||height!==mount.clientHeight){
    width=mount.clientWidth;height=mount.clientHeight
    if(!width||!height)return
-   camera.right=1.25*width/height;camera.left=-camera.right;camera.updateProjectionMatrix()
+   camera.top=portraitMode?2.27:2.36
+   camera.bottom=portraitMode?1.24:-.14
+   camera.right=(camera.top-camera.bottom)*.5*width/height
+   camera.left=-camera.right;camera.updateProjectionMatrix()
    studioRenderer.setPixelRatio(Math.min(devicePixelRatio,1.5));studioRenderer.setSize(width,height,false)
   }
   if(mode===3&&now>nextAction){rig.throwing=.55;nextAction=now+1400}
   pose(rig,Math.min(.05,(now-last)*.001),now*.001,mode===1?5.8:0,mode===2?1:0)
+  camera.position.y=.23+(portraitMode?rig.root.position.y-1.02-.34*rig.bend:0)
   rig.mesh.rotation.y=angle
   studioRenderer.render(scene,camera);last=now
  }
@@ -685,17 +699,52 @@ function select(k){
  else{g=item(slot,index);combine(g);g.rotation.set(.25,-.45,.21)}
  if(index===3)g.rotation.set(-.45,-.2,.12)
  let y=[-.15,-.075,-.09,-.09][index]
- oval(slot,skins[outfit[1]],.04,y,.054,.15,.096,.119);oval(slot,skins[outfit[1]],-.049,y+.065,.115,.036,.089,.036,2).rotation.z=.55
- if(index===0)for(let j=0;j<4;j++)oval(slot,skins[outfit[1]],.039+j*.031,y+.032,.112-j*.007,.022,.054,.026,1)
- box(slot,shirts[outfit[0]],.064,y-.05,.28,.19,.18,.35)
+ // Build one continuous grip and tapered cuff around the original item pivot.
+ const grip=group(slot),skin=skins[outfit[1]],fabric=outfit[4]===1?'#9da5b0':shirts[outfit[0]]
+ // The laptop is supported under the near edge of the keyboard.
+ if(index===1)grip.position.set(-.025,-.025,.095)
+ const wrist=new V(.06,y-.029,.146),elbow=new V(.164,y-.108,.454)
+ const axis=elbow.clone().sub(wrist).normalize()
+ function band(c,t0,t1,r0,r1){
+  const pos=wrist.clone().lerp(elbow,(t0+t1)/2)
+  const piece=mesh(grip,new T.CylinderGeometry(r1,r0,wrist.distanceTo(elbow)*(t1-t0),software?12:24),c,pos.x,pos.y,pos.z)
+  piece.quaternion.setFromUnitVectors(up,axis)
+ }
+ oval(grip,skin,.043,y,.086,.088,.075,.101,2)
+ band(skin,-.14,.48,.067,.079)
+ band(fabric,.35,1,.089,.116)
+ band(new T.Color(fabric).multiplyScalar(.59),.29,.37,.088,.092)
+ band(new T.Color(fabric).multiplyScalar(1.22),.31,.425,.091,.095)
+ band(fabric,.43,.49,.096,.094)
+ const thumb=oval(grip,skin,-.015,y+.055,.134,.036,.076,.04,2)
+ thumb.rotation.z=.51
+ oval(grip,skin,-.043,y+.103,.135,.033,.044,.034,2).rotation.z=.4
+ oval(grip,new T.Color(skin).lerp(new T.Color('#ffe6ce'),.29),-.049,y+.11,.162,.019,.024,.006,1).rotation.z=.41
+ for(let j=0;j<4;j++){
+  const ball=index===0
+  const finger=oval(grip,skin,ball?.119-j*.041:.082,y+(ball?.056:.048-j*.029),ball?-.046:-.005,.022,.048,.034,2)
+  finger.rotation.x=ball?-.46:1.25
+ }
+ combine(grip)
  }
  $('#items').innerHTML=['Football','Laptop','Mouse','Cricket bat'].map((n,i)=>'<span style="color:'+(i===index?'#ffce32':'white')+'">'+(i+1)+' '+n+'<small>'+power[i]+' DMG</small></span>').join('')
  $('#items').childNodes.forEach((s,i)=>s.onclick=()=>select(i))
 }
 function avatar(k,a,i){
- const rig=makeCrew(a.look||profiles[i%5][2])
+ const look=a.look||profiles[i%5][2],rig=makeCrew(look)
+ rig.standard=rig.mesh.geometry
+ // The two meshes share identical skin indices and inverse bind poses.
+ // Retain a single live skeleton, including the prop attachment on the hand.
+ if(!software){
+  const high=makeCrew(look,true).mesh
+  rig.close=high.geometry
+  high.material.dispose();high.skeleton.dispose()
+ }
  const g=group(scene);g.add(rig.mesh)
- g.addEventListener('removed',()=>rig.mesh.skeleton.dispose())
+ g.addEventListener('removed',()=>{
+  rig.mesh.skeleton.dispose()
+  if(rig.close)(rig.mesh.geometry===rig.close?rig.standard:rig.close).dispose()
+ })
  let shade=mesh(g,new T.CircleGeometry(.54,16),0x173c36,0,.128,0)
  shade.rotation.x=-pi/2;shade.material.transparent=true;shade.material.opacity=.2;shade.material.depthWrite=false
  const tag=document.createElement('div')
@@ -1206,7 +1255,12 @@ function frame(now){
  const speed=dt>0?v.travel.length()*factor/dt:0
  v.travel.normalize().applyAxisAngle(up,-v.g.rotation.y)
  v.g.position.lerp(goal,factor)
- const small=v.g.position.distanceToSquared(cam.position)>(software?100:900)
+ const range=v.g.position.distanceToSquared(cam.position)
+ const small=range>(software?49:625)
+ if(v.rig.close){
+  const closeLimit=v.rig.mesh.geometry===v.rig.close?7:6
+  v.rig.mesh.geometry=range<closeLimit**2&&scale>.62?v.rig.close:v.rig.standard
+ }
  const body=v.rig.mesh.geometry
  body.setDrawRange(0,small?body.userData.distantCount:Infinity)
  const feet=v.g.position.y,roof=onDeck(v.g.position.x,v.g.position.z)&&feet>deck-.3

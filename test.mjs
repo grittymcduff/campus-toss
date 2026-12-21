@@ -139,3 +139,25 @@ for(const [x,z,h] of [[42.8,7,1],[-44.6,-13,1.7],[38.8,8.91,2],[27,34.4,2.6],[32
  assert(intersects(local(x,z),x,z,.09,h-.09,h+.09))
 }
 console.log('Map area, six cars, mantle routes and solid cover passed')
+
+// Changing detail levels must not shift an animated joint or its attachment.
+import {makeCrew,profiles,pose} from './crew.js'
+for(const [name,,look] of profiles){
+ const [game,studio]=[false,true].map(level=>makeCrew(look,level))
+ const detailed=studio.mesh.geometry
+ assert(detailed.index.count/3>24000)
+ for(const a of Object.values(detailed.attributes))assert(a.array.every(Number.isFinite))
+ assert.equal(game.mesh.skeleton.bones.length,15)
+ for(const rig of [game,studio]){
+  rig.throwing=.55
+  pose(rig,.04,1.5,5,1,0,.25,.75)
+  rig.mesh.updateMatrixWorld(true)
+ }
+ for(const [i,joint] of game.mesh.skeleton.bones.entries()){
+  const other=studio.mesh.skeleton.bones[i]
+  assert.equal(joint.name,other.name)
+  assert(joint.matrixWorld.equals(other.matrixWorld))
+  assert(game.mesh.skeleton.boneInverses[i].equals(studio.mesh.skeleton.boneInverses[i]))
+ }
+ console.log(name,detailed.index.count/3,'triangles, matching skeletons')
+}

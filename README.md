@@ -36,8 +36,10 @@ Three.js and the Barlow Condensed and Nunito Sans fonts include license files in
 
 ## Campus crew
 
-Open **Customize** on the home screen. Select Alex, Casey, Morgan, Rico or Sloane, drag to rotate and try the pose buttons. Save your choices on the device before entering a room.
+![Campus Toss player lineup](models/crew.jpg)
+
+Open **Customize** on the home screen. Select Alex, Casey, Morgan, Rico or Sloane, switch between **Close-up** and **Full body**, drag to rotate and try the pose buttons. Save your choices on the device before entering a room.
 
 [Download all five animated GLBs](models/campus-toss-crew.zip). Each character has a 15-bone skeleton, vertex colors and seven clips named Idle, Walk, Run, Crouch, Jump, Throw and Swing. Models face +Z, use Y up and stand in metre units. Locomotion plays in place so the game can control movement and jump height.
 
-The game builds its meshes from crew.js and blends joint motion in real time. Players never need to download the GLBs. Run `npm run models` to regenerate the detailed models and check them with GLTFLoader. Refresh the bundle with `zip -j models/campus-toss-crew.zip models/*.glb`.
+On hardware graphics, close players use the detailed mesh when resolution allows. Distant players and software renderers use lighter meshes with the same skeleton. The game builds its meshes from crew.js and blends joint motion in real time. Players never need to download the GLBs. Run `npm run models` to regenerate the detailed models and check them with GLTFLoader. Refresh the bundle with `zip -j models/campus-toss-crew.zip models/*.glb`.

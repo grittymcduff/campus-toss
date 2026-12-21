@@ -83,6 +83,11 @@ kbd{font:15px ui,sans-serif;color:#0b2448;background:#f6fbff;box-shadow:0 3px #9
  .wardrobe #saveLook{height:38px}
 }
 #ladder{pointer-events:auto;position:absolute;left:50%;top:59%;transform:translateX(-50%);height:41px;padding:0 17px;font-size:15px;font-weight:900;color:#102442;background:#ffda48;border-radius:13px;border:2px solid #12294e;box-shadow:0 3px 0 #132649;white-space:nowrap}
+#stage.portraitMode:before{display:none}
+#zoomCrew{position:absolute;top:9px;right:9px;width:auto;height:30px;padding:0 12px;border:1px solid #ffffff66;background:#0d3159db;color:white;border-radius:14px;font-size:12px;box-shadow:0 2px 0 #153b6259}
+#zoomCrew:hover{background:#123058}
+#zoomCrew[aria-pressed=true]{background:#ffcc39;color:#0b2447}
+@media(max-width:690px){#zoomCrew{top:5px;right:5px;height:25px;font-size:11px;padding:0 8px}}
 </style>
 <main><h1>CAMPUS<span>TOSS</span></h1><section></section></main>
 <div class="pill" id="place"></div><nav><button id="help">How to play</button><button id="sound" aria-label="Toggle sound"></button></nav>
