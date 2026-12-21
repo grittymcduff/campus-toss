@@ -27,7 +27,7 @@ export function rooftop(B,blocks,x,accent){
  const i=Math.sign(x),dark=0x19364e,rail=0xffbe14
  function cover(cx,z,w,d,h,color){
   blocks.push([cx,z,w,d,deck+h,deck])
-  B(color,cx,deck+h/2,z,w,h,d)
+  B(color,cx,deck+(h-.22)/2,z,w,h-.22,d)
   B(accent,cx,deck+h-.15,z,w+.02,.14,d+.02)
   B(0xe8eff1,cx,deck+h-.04,z,w+.04,.08,d+.04)
  }
@@ -39,7 +39,7 @@ export function rooftop(B,blocks,x,accent){
   B(0x566e81,x+s*2.46,deck+.012,0,.065,.02,17.85)
   B(0x566e81,x,deck+.012,s*7.58,10.35,.02,.055)
   for(let k=-3;k<=3;k++)B(rail,X+k*.21,deck+.029,8.03*s,.092,.03,.37).rotation.y=.5
-  B(0xc5d4dc,x+4.28*s,deck+.012,0,.07,.02,17.85)
+  B(0xc5d4dc,x+4.28*s,deck+.022,0,.07,.02,17.85)
   for(const side of [-1,1]){
    B(rail,X+side*.56,3.14,s*9.64,.112,6.28,.125)
    B(dark,X+side*.56,6.28,s*9.64,.13,.09,.145)

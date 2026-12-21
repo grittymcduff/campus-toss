@@ -234,3 +234,21 @@ import {Motion} from './motion.js'
  console.log('Speed RMS error (m/s)',Math.sqrt(before/540),Math.sqrt(after/540))
  assert(after<before*.25)
 }
+
+// Differently colored top faces should not compete for the same depth.
+// Ignore the hidden wall joints sealed inside the hall roof slab.
+{
+ const tops=[]
+ perimeter((color,x,y,z,w,h,d)=>{
+  const top=y+h/2
+  if(Math.abs(top-4.55)>.001)tops.push({color,x,z,w,d,top})
+  return noop()
+ },[],noop,noop,noop)
+ for(const [i,a] of tops.entries())for(const b of tops.slice(0,i)){
+  if(a.color===b.color||Math.abs(a.top-b.top)>.0011)continue
+  assert(Math.abs(a.x-b.x)>=(a.w+b.w)/2-.0001||Math.abs(a.z-b.z)>=(a.d+b.d)/2-.0001,
+    'Overlapping top at '+[a.x,a.top,a.z])
+ }
+ assert.equal(tops.filter(a=>a.color===0xffedd2&&a.top===1.3).length,8)
+ console.log('Cover and rooftop surface separation passed')
+}

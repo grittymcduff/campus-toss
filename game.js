@@ -255,7 +255,9 @@ function combine(g,bake=false){
   if(bake)a.deleteAttribute('normal')
   if(bake)a.computeBoundingBox()
   const size=bake&&a.boundingBox.getSize(new V())
-  if(bake&&((size.length()<3.4&&Math.min(size.x,size.y,size.z)<.19)||size.length()<.65))trim.push(a)
+  // Broad horizontal caps complete the cover silhouette even at low detail.
+  const cap=bake&&size.y<=.23&&Math.min(size.x,size.z)>.4
+  if(bake&&!cap&&((size.length()<3.4&&Math.min(size.x,size.y,size.z)<.19)||size.length()<.65))trim.push(a)
   else geos.push(a)
   o.geometry.dispose();o.material.dispose()
  })
@@ -739,10 +741,25 @@ function avatar(k,a,i){
 }
 let drops=[],spawnPoint,previousHP=maxHP,knockout=0
 function heartPickup(){
- let g=group(scene),red=0xff174f
- for(let i of [-1,1])oval(g,red,.17*i,.12,0,.229,.229,.15,software?1:2)
- box(g,red,0,-.045,0,.495,.495,.19).rotation.z=pi/4
- oval(g,0xffffff,-.22,.22,.125,.065,.04,.025)
+ const g=group(scene)
+ // Continuous silhouette with a rounded cleft and a soft point.
+ const heart=new T.Shape()
+ heart.moveTo(0,.145)
+ heart.bezierCurveTo(-.055,.145,-.078,.303,-.215,.303)
+ heart.bezierCurveTo(-.398,.303,-.448,.082,-.305,-.074)
+ heart.bezierCurveTo(-.209,-.18,-.04,-.302,0,-.348)
+ heart.bezierCurveTo(.04,-.302,.209,-.18,.305,-.074)
+ heart.bezierCurveTo(.448,.082,.398,.303,.215,.303)
+ heart.bezierCurveTo(.078,.303,.055,.145,0,.145)
+ const shell=new T.ExtrudeGeometry(heart,{curveSegments:software?5:9,depth:.10,
+  bevelThickness:.064,bevelSize:.038,bevelSegments:software?2:4})
+ mesh(g,shell,0xff1748,0,0,-.05)
+ const plus=new T.Shape()
+ plus.moveTo(-.052,.159)
+ for(const [x,y] of [[.052,.159],[.052,.052],[.159,.052],[.159,-.052],[.052,-.052],
+  [.052,-.159],[-.052,-.159],[-.052,-.052],[-.159,-.052],[-.159,.052],[-.052,.052]])plus.lineTo(x,y)
+ plus.closePath()
+ mesh(g,new T.ExtrudeGeometry(plus,{depth:.016,bevelEnabled:false}),0xffffff,0,0,.11)
  let ring=mesh(g,new T.TorusGeometry(.51,.032,software?4:6,software?16:32),0xffefae,0,-.87,0)
  ring.rotation.x=pi/2;combine(g)
  return g
@@ -768,7 +785,8 @@ function updateHealth(t){
  let g=drops[i]??=heartPickup()
  g.visible=h.ready<=now
  g.position.set(h.x,1+.09*Math.sin(t*3+i),h.z)
- g.rotation.y=t*1.65+i
+ // Keep the symbol readable even when approaching from the side.
+ g.rotation.y=Math.atan2(cam.position.x-h.x,cam.position.z-h.z)+.16*Math.sin(t*2+i)
  }
  return out
 }

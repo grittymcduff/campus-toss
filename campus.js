@@ -145,9 +145,12 @@ export function directory(c){
 // The sixth collider value is a lower bound for overhead structures.
 export const halfWidth=47.5,halfDepth=42
 export function perimeter(B,blocks,label,tree,O,R=B){
- function solid(color,x,z,w,d,h,base=0){
+ // A cap replaces the upper part of the base. Keep one collision volume
+ // and exactly one visible surface at the finished height.
+ function solid(color,x,z,w,d,h,base=0,cap=0,finish,lip=0){
   blocks.push([x,z,w,d,h,base])
-  R(color,x,(base+h)/2,z,w,h-base,d)
+  R(color,x,(base+h-cap)/2,z,w,h-base-cap,d)
+  if(cap)B(finish,x,h-cap/2,z,w+lip,cap,d+lip)
  }
  for(const i of [-1,1]){
   const x=i*34,accent=i>0?0x00bec1:0xff7d38,navy=0x173451
@@ -156,8 +159,7 @@ export function perimeter(B,blocks,label,tree,O,R=B){
   B(0x70849b,x,.012,0,10,.024,18)
   B(0x304865,x,.03,0,3.42,.012,18)
   B(0x304865,x,.04,0,10,.012,3.42)
-  solid(0x263951,x,0,10.9,18.9,deck,4.55)
-  R(0xfff2dc,x,4.97,0,10.92,.208,18.92)
+  solid(0x263951,x,0,10.9,18.9,deck,4.55,.208,0xfff2dc,.02)
   rooftop(B,blocks,x,accent)
   for(const j of [-1,1]){
    B(accent,x+j*1.63,.06,0,.09,.015,18)
@@ -186,19 +188,17 @@ export function perimeter(B,blocks,label,tree,O,R=B){
    B(accent,x+j*5.38,3.32,0,.46,.12,6.85)
    B(accent,x,3.32,j*9.38,6.85,.12,.46)
    // Two edit desks and staggered full-height equipment racks flank the lanes.
-   solid(navy,x+j*2.92,j*3.6,2.74,1.23,1.37)
-   B(0xf3d6a6,x+j*2.92,1.31,j*3.6,2.74,.12,1.23)
-   B(accent,x+j*2.92,.94,j*3.6,2.68,.12,1.18)
+   solid(navy,x+j*2.92,j*3.6,2.74,1.23,1.37,0,.12,0xf3d6a6,.025)
+   B(accent,x+j*2.92,.94,j*3.6,2.76,.12,1.25)
    solid(0x1b2c41,x-j*3,j*5.7,1.67,1.47,2.78)
    for(let q=0;q<5;q++){
-    B(0x405974,x-j*3,.4+q*.48,j*5.7,1.67,.32,1.45)
-    B(accent,x-j*2.52,.4+q*.48,j*5.7,.43,.08,1.47)
+    B(0x405974,x-j*3,.4+q*.48,j*5.7,1.69,.32,1.45)
+    B(accent,x-j*2.52,.4+q*.48,j*5.7,.43,.08,1.49)
    }
    // Outer lanes have alternating tall and crouch-height islands.
    const z=j*30
    for(const [u,v,w,d,h] of [[8,31,5,1.1,1.3],[23,28,1.25,5,2.55],[32,33,5,1.2,1.3],[38,23,1.3,4,1.31],[32,15,3.6,1.1,1.35]]){
-    solid(h>2?navy:0xac6145,i*u,j*v,w,d,h)
-    B(h>2?accent:0xffedd2,i*u,h-.08,j*v,w+.09,.16,d+.09)
+    solid(h>2?navy:0xac6145,i*u,j*v,w,d,h,0,.16,h>2?accent:0xffedd2,.09)
    }
    tree(i*16,z,1+(i===j?1:0));blocks.push([i*16,z,.55,.55,3.45])
    tree(i*28,j*25,i===j?0:1);blocks.push([i*28,j*25,.55,.55,3.45])
@@ -218,7 +218,7 @@ export function perimeter(B,blocks,label,tree,O,R=B){
    B(0xc3d3da,x,h*.5+t*h*.39,z,w+.045,.068,d+.045)
    B(0x122739,x,.59*h,z+t*(d*.5+.021),.52,.23,.045)
    B(0xdfe7dc,x,.61*h,z+t*(d*.5+.055),.37,.056,.04)
-   for(const k of [-1,1])B(0x9aafbe,x+t*(w/2-.04),h/2,z+k*(d/2-.04),.103,h,.103)
+   for(const k of [-1,1])B(0x9aafbe,x+t*(w/2-.04),(h-.03)/2,z+k*(d/2-.04),.103,h-.03,.103)
   }
  }
  for(const i of [-1,1]){
@@ -229,8 +229,7 @@ export function perimeter(B,blocks,label,tree,O,R=B){
    flightCase(i*32,j*38.4,2.75,1.24,1.29,color)
    // Stepped, planted boundary at the two entrance forecourts.
    const x=i*16,z=j*38.7
-   solid(0xad573a,x,z,5,1.54,1.04)
-   B(0xffe4bf,x,.96,z,5.12,.16,1.65)
+   solid(0xad573a,x,z,5,1.54,1.04,0,.16,0xffe4bf,.12)
    B(0x3c883a,x,1.13,z,4.78,.35,1.31)
    blocks.push([x,z,4.78,1.31,1.31,1.04])
    for(let q=-3;q<=3;q++){
