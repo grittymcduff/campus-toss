@@ -13,11 +13,20 @@ export function fillHearts(){
  while(hearts.length<8)hearts.push(newHeart(hearts))
  return hearts
 }
-export function damage(a,now,type){
+// Distances are in metres. Apply a continuous, linear roll-off to throws,
+// then round once so every displayed HP value agrees with the room state.
+export function hitPower(type,metres=0){
+ const base=strength(type)
+ if(type>=3)return base
+ const loss=Math.min(.20,.02*Math.max(0,metres)/4.572)
+ return Math.round(base*(1-loss))
+}
+export function damage(a,now,type,metres=0){
  if(a.out>now||!strength(type))return false
- a.hp=Math.max(0,(a.hp||maxHP)-strength(type))
+ const before=a.hp||maxHP
+ a.hp=Math.max(0,before-hitPower(type,metres))
  if(!a.hp)a.out=now+3000
- return true
+ return before-a.hp
 }
 export function heal(a,hearts,x,z,now){
  if(a.out>now)return

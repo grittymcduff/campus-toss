@@ -1,3 +1,4 @@
+import {rounded,windshield,foliage,curtainWall} from './landscape.js'
 import {cars,carBounds,carFloor,hood,cabin,mantleTarget,vault,colliderIndex,intersects} from './terrain.js'
 import {deck,onDeck,nearby,traverse,ladders} from './roofs.js'
 import {perimeter,halfWidth,halfDepth,quad,paintShadows,atmosphere,directory,accents} from './campus.js'
@@ -15,7 +16,7 @@ function tone(f=500,d=.12){if(muted)return;try{audio??=new AudioContext();let o=
 $('#sound').innerHTML=icon('sound')
 $('#sound').onclick=()=>{$('#sound').innerHTML=icon((muted=!muted)?'mute':'sound');tone()}
 function popup(html){modal.innerHTML=html;modal.showModal()}
-$('#help').onclick=()=>popup('<h2>How to play</h2><p>Tag teammates with a toss. Each hit earns one point. Most points when time runs out wins! Start with '+maxHP+' HP. Hearts restore up to '+recovery+' HP. At zero, you respawn after three seconds.</p><p>Run through the east and west halls. Crouch behind the counters for cover. Face a parked car and press <b>Space</b> or tap <b>Mantle car</b> to climb on. At either end of each hall, find the yellow ladder and press <b>E</b> or tap the prompt to go up or down.</p><p><b>WASD</b> move · <b>Click</b> to enable mouse look<br><b>Click again</b> throw · <b>Space</b> jump<br><b>1–4</b> or scroll to switch<br><b>Esc</b> game menu</p><p>On touchscreens, drag Move to walk, swipe to aim and tap an item to switch.</p><p>Tap <b>Ctrl</b> to crouch or stand. Release it before pressing W. On touch, tap Crouch. Use <b>F</b>, right-click or tap Swing for a close tag with any item. The cricket bat has extra reach.</p><button class="gold" onclick="this.parentNode.close()">Got it</button>')
+$('#help').onclick=()=>popup('<h2>How to play</h2><p>Tag teammates with a toss. Each hit earns one point. Most points when time runs out wins! Start with '+maxHP+' HP. Hearts restore up to '+recovery+' HP. At zero, you respawn after three seconds. Throws lose 2% of base damage per 15 feet, up to 20%. Swings stay at full power.</p><p>Run through the east and west halls. Crouch behind the counters for cover. Face a parked car and press <b>Space</b> or tap <b>Mantle car</b> to climb on. At either end of each hall, find the yellow ladder and press <b>E</b> or tap the prompt to go up or down.</p><p><b>WASD</b> move · <b>Click</b> to enable mouse look<br><b>Click again</b> throw · <b>Space</b> jump<br><b>1–4</b> or scroll to switch<br><b>Esc</b> game menu</p><p>On touchscreens, drag Move to walk, swipe to aim and tap an item to switch.</p><p>Tap <b>Ctrl</b> to crouch or stand. Release it before pressing W. On touch, tap Crouch. Use <b>F</b>, right-click or tap Swing for a close tag with any item. The cricket bat has extra reach.</p><button class="gold" onclick="this.parentNode.close()">Got it</button>')
 const syncURL=location.hostname==='grittymcduff.github.io'?'https://campus-toss-bristol.timothy-cronin554517.chatgpt.site/sync':'/sync'
 let code='',name='',id=crypto.randomUUID(),game,solo=false,playing=false,paused=false,offset=0,generation=0,busy=false,shots=[],hits=[],lastRound=0,invite=location.hash.slice(1).toUpperCase(),seq=0
 const escapeText=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -226,8 +227,8 @@ function combine(g,bake=false){
  const geos=[],trim=[]
  g.updateWorldMatrix(true,true)
  const inv=g.matrixWorld.clone().invert()
- const sun=new V(21,43,16).normalize(),key=new T.Color(0xfff4da).multiplyScalar(2/pi)
- const sky=new T.Color(0xfffaff),ground=new T.Color(0xffe4cf),light=new T.Color(),normal=new V()
+ const sun=new V(21,43,16).normalize(),key=new T.Color(0xffefd3).multiplyScalar(2.24/pi)
+ const sky=new T.Color(0xe0f1ff),ground=new T.Color(0xffdecb),light=new T.Color(),normal=new V()
  g.traverse(o=>{
   if(!o.isMesh)return
   const a=o.geometry.clone()
@@ -243,12 +244,17 @@ function combine(g,bake=false){
     light.multiply(o.material.color).toArray(c,i*3)
    }else o.material.color.toArray(c,i*3)
   }
+  if(a.attributes.tone){
+   const tone=a.attributes.tone
+   for(let i=0;i<n;i++)for(let k=0;k<3;k++)c[i*3+k]*=tone.getX(i)
+   a.deleteAttribute('tone')
+  }
   a.setAttribute('color',new T.BufferAttribute(c,3))
   a.deleteAttribute('uv')
   if(bake)a.deleteAttribute('normal')
   if(bake)a.computeBoundingBox()
   const size=bake&&a.boundingBox.getSize(new V())
-  if(bake&&size.length()<2.9&&Math.min(size.x,size.y,size.z)<.18)trim.push(a)
+  if(bake&&((size.length()<3.4&&Math.min(size.x,size.y,size.z)<.19)||size.length()<.65))trim.push(a)
   else geos.push(a)
   o.geometry.dispose();o.material.dispose()
  })
@@ -282,24 +288,7 @@ function grounds(){
  }
  const grass=new T.Mesh(new T.PlaneGeometry(96,96),new T.MeshLambertMaterial({map:lawn}))
  grass.rotation.x=-pi/2;grass.receiveShadow=true;scene.add(grass)
- const glass=painted(1024,256,(ctx,rand)=>{
- const sky=ctx.createLinearGradient(0,0,0,256)
- sky.addColorStop(0,'#3788b9');sky.addColorStop(.51,'#87d3ea');sky.addColorStop(1,'#1b5666')
- ctx.fillStyle=sky;ctx.fillRect(0,0,1024,256)
- for(let i=0;i<95;i++){
- let x=rand()*1024
- ctx.fillStyle=i%2?'#245554aa':'#34766588'
- ctx.beginPath();ctx.arc(x,222+rand()*70,30+rand()*69,0,2*pi);ctx.fill()
- }
- for(let i=0;i<8;i++){
- let x=i*128
- ctx.fillStyle=i%3?'#0b3b5440':'#eaffff1c';ctx.fillRect(x,0,128,256)
- ctx.fillStyle='#183848';ctx.fillRect(x,0,6,256)
- ctx.fillStyle='#bee9f1';ctx.fillRect(x+6,0,2,256)
- }
- ctx.fillStyle='#234d59';ctx.fillRect(0,73,1024,5);ctx.fillRect(0,0,1024,11)
- ctx.fillStyle='#ffffed35';ctx.fillRect(0,81,1024,4)
- })
+ const glass=painted(1024,256,curtainWall)
  glass.wrapS=glass.wrapT=T.RepeatWrapping
  const panes=[]
  function glazing(x,z,w,d,h){
@@ -332,7 +321,7 @@ function leatherBall(g){
  ctx.fillStyle='#fff1d8';for(let y of [61,183])ctx.fillRect(0,y,512,12)
  ctx.fillStyle='#56221a';for(let x of [0,128,256,384])ctx.fillRect(x,0,2,256)
  })
- const geo=new T.SphereGeometry(1,36,28)
+ const geo=new T.SphereGeometry(1,software?16:36,software?12:28)
  const pos=geo.attributes.position
  for(let i=0;i<pos.count;i++){
  let y=pos.getY(i),r=.149*(1-.32*y*y)
@@ -356,7 +345,7 @@ function init(){
  if(software)scale=.33
  scene=new T.Scene();cam=new T.PerspectiveCamera(70,1,.025,150);cam.rotation.order='YXZ';scene.add(cam)
  scene.background=new T.Color(0x78c7f9);scene.fog=new T.FogExp2(0xd1e9fc,.011)
- scene.add(new T.HemisphereLight(0xfffaff,0xffe4cf,1.68));let sun=new T.DirectionalLight(0xfff4da,2);sun.position.set(21,43,16);scene.add(sun)
+ scene.add(new T.HemisphereLight(0xe0f1ff,0xffdecb,1.68));let sun=new T.DirectionalLight(0xffefd3,2.24);sun.position.set(21,43,16);scene.add(sun)
  const sky=new T.Mesh(new T.SphereGeometry(114,32,16),new T.MeshBasicMaterial({map:painted(2048,1024,atmosphere),side:T.BackSide,depthWrite:false,fog:false}))
  scene.add(sky)
  if(renderer.shadowMap&&!software){
@@ -367,24 +356,25 @@ function init(){
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.045;sun.shadow.bias=-.00015
  }
  world=group(scene)
- const B=(...a)=>box(world,...a),O=(...a)=>oval(world,...a)
+ const B=(...a)=>box(world,...a)
+ const O=(c,x,y,z,w,h,d,detail=1)=>{
+  const o=oval(world,c,x,y,z,w,h,d,software?detail:Math.max(1,detail))
+  if(!detail&&software)o.geometry.attributes.normal.copy(o.geometry.attributes.position)
+  return o
+ }
+ const R=(c,x,y,z,w,h,d,r)=>software&&!r?B(c,x,y,z,w,h,d):mesh(world,rounded(w,h,d,r),c,x,y,z)
  const surfaces=grounds()
  function tree(x,z,palette){
  const colors=[[0xc54b20,0xf47818,0xffad19,0xffce39],[0x327936,0x57a32d,0x84c432,0xb5dc3c],[0x9f3231,0xdd4329,0xf86128,0xff9134]][palette]
  mesh(world,new T.CylinderGeometry(.17,.32,3.45,7),0x74412b,x,1.725,z)
- for(let j of [-1,1])B(0x784531,x+j*.44,2.88,z,.23,1.67,.24).rotation.z=-j*.65
- const count=software?10:19
+ for(let j of [-1,1])mesh(world,new T.CylinderGeometry(.072,.17,1.9,7),0x784531,x+j*.48,2.83,z).rotation.z=-j*.65
+ const count=software?6:13
  for(let n=0;n<count;n++){
- const a=n*2.4+x,t=n/count,r=n?1.58*Math.sqrt(1-t):0,y=n?3.56+t*2.49:4.36
- const l=n?1.05+.28*Math.sin(n*5):1.95
- const crown=O(colors[n?Math.min(3,Math.floor(t*3.55+.32*Math.sin(a)+.35)):0],x+r*Math.cos(a),y,z+r*Math.sin(a),l*1.18,l,l,software?0:1)
+ const a=n*2.4+x,t=n/count,r=n?1.62*Math.sqrt(1-t):0,y=n?3.35+t*2.62:4.36
+ const l=n?1.15+.18*Math.sin(n*5):1.97
+ const crown=mesh(world,foliage(a,software),colors[n?Math.min(3,Math.floor(t*3.55+.32*Math.sin(a)+.35)):0],x+r*Math.cos(a),y,z+r*Math.sin(a))
+ crown.scale.set(l*1.17,l,l)
  crown.rotation.y=a
- const p=crown.geometry.attributes.position
- for(let k=0;k<p.count;k++){
- const f=1+.094*Math.sin(8*p.getX(k)+4*p.getY(k)+9*p.getZ(k)+n)
- p.setXYZ(k,p.getX(k)*f,p.getY(k)*f,p.getZ(k)*f)
- }
- crown.geometry.computeVertexNormals()
  }
  }
  function satellite(x,z,height,r,side,angle){
@@ -423,19 +413,19 @@ function init(){
  let wing=0
  function building(x,z,w,d,h){
  const idx=wing++,accent=accents[idx]
- surfaces.glazing(x,z,w,d,h);blocks.push([x,z,w+.36,d+.36,h+.41]);B(idx%2?0xb96342:0xcf8051,x,h/2,z,w,h,d)
+ surfaces.glazing(x,z,w,d,h);blocks.push([x,z,w+.36,d+.36,h+.41]);R(idx%2?0xb96342:0xcf8051,x,h/2,z,w,h,d)
  for(let y=1.6;y<h;y+=3){
- B(0xffeed5,x,y-1,z,w+.39,.16,d+.39)
- B(0x225068,x,y+1.04,z,w+.32,.17,d+.32)
+ R(0xffeed5,x,y-1,z,w+.39,.16,d+.39)
+ R(0x225068,x,y+1.04,z,w+.32,.17,d+.32)
  }
- for(const a of [-1,1])for(const b of [-1,1])B(0xf6e9d4,x+a*(w/2-.25),h/2,z+b*(d/2-.25),.86,h,.86)
- B(0xfffbee,x,h,z,w+.7,.4,d+.7);B(0x426075,x,h+.4,z,w+.22,.42,d+.22)
- B(0xbbcbd5,x,h+.7,z,w*.5,1.3,d*.58)
+ for(const a of [-1,1])for(const b of [-1,1])R(0xf6e9d4,x+a*(w/2-.25),h/2,z+b*(d/2-.25),.86,h,.86,.24)
+ R(0xfffbee,x,h,z,w+.7,.4,d+.7);R(0x426075,x,h+.4,z,w+.22,.42,d+.22)
+ R(0xbbcbd5,x,h+.7,z,w*.5,1.3,d*.58)
  const angle=idx===0?0:idx===3?pi:-Math.sign(x)*pi/2
  const wide=idx<4,span=wide?11:4.8,depth=(Math.sin(angle)**2>.5?w:d)/2
  const front=group(world,x,0,z);front.rotation.y=angle
  const F=(c,u,y,v,b,a,l)=>{
- const o=box(front,c,u,y,depth+v,b,a,l)
+ const o=!software&&l>.16?mesh(front,rounded(b,a,l,.11),c,u,y,depth+v):box(front,c,u,y,depth+v,b,a,l)
  const along=Math.round(Math.cos(angle)),across=Math.round(Math.sin(angle))
  if(l>.1)blocks.push([x+along*u+across*(depth+v),z-across*u+along*(depth+v),across?l:b,across?b:l,y+a/2,y-a/2])
  return o
@@ -459,15 +449,15 @@ function init(){
  F(0xfff3d3,0,2.86,1.3,span*.92,.06,.44)
  }
  building(0,-48,42,10,12);building(-53,0,8,36,9);building(54,2,10,34,6);building(2,48,36,10,9)
- perimeter(B,blocks,surfaces.label,tree,O)
+ perimeter(B,blocks,surfaces.label,tree,O,R)
  for(let i of [-1,1])for(let j of [-1,1]){
  building(19*i,7*j,6,6,6)
  for(let k of [0,1]){
  let x=(6+k*4)*i,z=(6+k*2)*j
- B(0xdbc3a2,x,.44,z,2.53,.88,2.53)
+ R(0xdbc3a2,x,.44,z,2.53,.88,2.53)
  B(0x9c795e,x,.17,z,2.55,.12,2.55)
- B(0xfff0d2,x,.84,z,2.6,.18,2.6)
- B(0x327c44,x,1,z,2.34,.52,2.34)
+ R(0xfff0d2,x,.84,z,2.6,.18,2.6)
+ R(0x327c44,x,1,z,2.34,.52,2.34)
  for(let a of [-1,0,1])for(let b of [-1,0,1]){
  O([0x498c31,0x73ae36,0x86c746][(a*b+i*j+3)%3],x+a*.76,1.13,z+b*.76,.61,.37,.61,0)
  }
@@ -479,9 +469,9 @@ function init(){
  let x=i*18,z=j*14;blocks.push([x,z,2,2,3]);B(0xd3dcdc,x,1.4,z,1.8,2.8,1.8)
  satellite(x,z,4.22,3,i,.65)
  }
- for(let i=0;i<64;i++){
- let a=i*.61,x=Math.sin(a)*63,z=Math.cos(a)*63
- O([0xe88925,0x83b737,0x34794f][i%3],x,4,z,5,5+i%6,5,0)
+ for(let i=0;i<(software?40:64);i++){
+ let a=software?i*pi/20:i*.61,x=Math.sin(a)*63,z=Math.cos(a)*63
+ mesh(world,foliage(i,true,software),[0xe88925,0x83b737,0x34794f][i%3],x,4,z).scale.set(6,5+i%6,6)
  }
  for(let x of [-8,8])for(let z of [-14,14,0]){
  B(0x275942,x,.44,z,4,.85,1);B(0x488f33,x,.92,z,4.06,.52,1.12)
@@ -512,10 +502,10 @@ function init(){
  wall.position.set(x,.65,z);wall.castShadow=wall.receiveShadow=true;scene.add(wall)
  B(0x733d32,x,1.26,z,4.24,.075,.65)
  B(0xc6ac90,x,.095,z,4.27,.19,.68)
- B(0xf6ecce,x,1.34,z,4.34,.13,.72)
+ R(0xf6ecce,x,1.34,z,4.34,.13,.72)
  blocks.push([x,z,4.34,.72,1.405])
  x=i*14.5;z=j*3.5
- B(0x184c66,x,1.36,z,.55,2.72,3.5)
+ R(0x184c66,x,1.36,z,.55,2.72,3.5)
  B(0x23a7aa,x,1.5,z,.58,1.92,3.2)
  B(0xffd851,x,2.68,z,.62,.13,3.58)
  for(const k of [-1,1]){
@@ -547,32 +537,23 @@ function init(){
  }
  // Striped employee parking along the glass wing.
  for(const {x,z,color:c} of cars){
- B(c,x,.65,z,4,.68,1.84)
- // Taper the cabin and slant the side pillars to match the glass.
- const pane=new T.BoxGeometry(2.65,.48,1.73),vertices=pane.attributes.position
- for(let n=0;n<vertices.count;n++){
- if(vertices.getY(n)>0){
- vertices.setX(n,vertices.getX(n)*.69+.052)
- vertices.setZ(n,vertices.getZ(n)*.87)
- }
- }
- pane.computeVertexNormals()
- mesh(world,pane,0x27637e,x+.14,1.225,z)
- B(c,x+.195,1.49,z,1.97,.10,1.56)
+ mesh(world,rounded(4,.68,1.84,.19,software?3:5),c,x,.65,z)
+ mesh(world,windshield(software),0x27637e,x+.14,1.225,z)
+ R(c,x+.195,1.49,z,1.97,.10,1.56)
  B(0x102e46,x+.195,1.43,z,1.93,.041,1.55)
  B(0x9cdbed,x-1.06,1.117,z,.044,.105,1.59).rotation.z=-.77
  B(0xe9f7fc,x-2.012,.922,z,.035,.047,1.3)
  for(let a of [.65,.76,.87])B(0x456074,x-2.05,a,z,.02,.031,.96)
- B(0x213951,x+2.02,.47,z,.1,.16,1.8)
+ R(0x213951,x+2.02,.47,z,.1,.16,1.8)
  B(0xfaffde,x+2.015,.75,z,.04,.19,.5)
- B(0xdee8ee,x-2,.52,z,.12,.16,1.74)
+ R(0xdee8ee,x-2,.52,z,.12,.16,1.74)
  B(0x173045,x-2,.76,z,.09,.25,1.03)
  B(0xfcecd7,x-2.055,.68,z,.04,.16,.49)
- B(0x22384b,x,.38,z,3.95,.15,1.86)
+ R(0x22384b,x,.38,z,3.95,.15,1.86)
 
  for(let j of [-1,1]){
- B(0xfffbce,x-2,.82,z+j*.68,.09,.2,.37)
- B(0xd83e38,x+2,.84,z+j*.63,.08,.21,.51)
+ R(0xfffbce,x-2,.82,z+j*.68,.09,.2,.37)
+ R(0xd83e38,x+2,.84,z+j*.63,.08,.21,.51)
  B(0x153747,x+.23,1.22,z+j*.817,.098,.5,.06).rotation.x=-j*.22
  for(let k of [-1,1]){
  const trim=B(c,x+.17+k*1.09,1.22,z+j*.81,.1,.65,.08)
@@ -582,11 +563,11 @@ function init(){
  B(0x284559,x+.24,.65,z+j*.922,.024,.62,.022)
  B(0xeffbff,x+.91,.87,z+j*.93,.23,.055,.043)
  B(0x132e47,x-1.51,hood+.002,z+j*.58,.74,.01,.021)
- B(0x1b3445,x-.74,1.09,z+j*.945,.23,.14,.18)
+ R(0x1b3445,x-.74,1.09,z+j*.945,.23,.14,.18)
  B(0xe2eaef,x+.06,.87,z+j*.93,.23,.055,.043)
  for(let k of [-1,1]){
- mesh(world,new T.CylinderGeometry(.365,.365,.23,12),0x1d2c40,x+1.29*k,.4,z+.88*j).rotation.x=pi/2
- mesh(world,new T.CylinderGeometry(.229,.229,.25,12),0xc3d1da,x+1.29*k,.4,z+.88*j).rotation.x=pi/2
+ mesh(world,software?new T.CylinderGeometry(.365,.365,.23,12):new T.LatheGeometry([[.21,-.115],[.32,-.115],[.365,-.071],[.365,.071],[.32,.115],[.21,.115]].map(([r,y])=>new T.Vector2(r,y)),22),0x1d2c40,x+1.29*k,.4,z+.88*j).rotation.x=pi/2
+ mesh(world,new T.CylinderGeometry(.229,.229,.25,software?12:22),0xc3d1da,x+1.29*k,.4,z+.88*j).rotation.x=pi/2
  }
  }
  for(let k of [-1,1])for(let j of [-1,1]){
@@ -609,8 +590,8 @@ function init(){
  }
  // Low perimeter hedges mark the playable boundary.
  for(let sign of [-1,1]){
- B(0x387b48,0,.56,sign*(halfDepth+.25),halfWidth*2+1,1.12,.55)
- B(0x387b48,sign*(halfWidth+.25),.56,0,.55,1.12,halfDepth*2)
+ R(0x387b48,0,.56,sign*(halfDepth+.25),halfWidth*2+1,1.12,.55)
+ R(0x387b48,sign*(halfWidth+.25),.56,0,.55,1.12,halfDepth*2)
  }
  surfaces.finish()
  for(let i of [-1,1]){
@@ -727,16 +708,16 @@ function select(k){
  }
  combine(grip)
  }
- $('#items').innerHTML=['Football','Laptop','Mouse','Cricket bat'].map((n,i)=>'<span style="color:'+(i===index?'#ffce32':'white')+'">'+(i+1)+' '+n+'<small>'+power[i]+' DMG</small></span>').join('')
+ $('#items').innerHTML=['Football','Laptop','Mouse','Cricket bat'].map((n,i)=>'<span style="color:'+(i===index?'#ffce32':'white')+'">'+(i+1)+' '+n+'<small>'+power[i]+' BASE</small></span>').join('')
  $('#items').childNodes.forEach((s,i)=>s.onclick=()=>select(i))
 }
 function avatar(k,a,i){
- const look=a.look||profiles[i%5][2],rig=makeCrew(look)
+ const look=a.look||profiles[i%5][2],rig=makeCrew(look,false,software)
  rig.standard=rig.mesh.geometry
  // The two meshes share identical skin indices and inverse bind poses.
  // Retain a single live skeleton, including the prop attachment on the hand.
- if(!software){
-  const high=makeCrew(look,true).mesh
+ {
+  const high=makeCrew(look,!software).mesh
   rig.close=high.geometry
   high.material.dispose();high.skeleton.dispose()
  }
@@ -775,7 +756,8 @@ function updateHealth(t){
  if(hp>previousHP&&previousHP>0){flash('+'+(hp-previousHP)+' HP');tone(720)}
  if(hp!==previousHP||!$('#life').textContent){
  const life=$('#life')
- life.innerHTML='<b>✚</b><div><i></i></div><strong>'+hp+'</strong>'
+ if(!life.firstElementChild)life.innerHTML='<b>✚</b><div><i></i></div><strong></strong>'
+ life.querySelector('strong').textContent=hp+' HP'
  life.style.setProperty('--hp',hp+'%')
  life.style.setProperty('--tint',hp<=25?'#ff5773':hp<=50?'#ffbe32':'#43edb2')
  life.setAttribute('aria-valuenow',hp)
@@ -791,7 +773,12 @@ function updateHealth(t){
 }
 function network(){
  let ack=player()?.shots||[]
- shots=shots.filter(s=>!ack.some(a=>a[0]===s[0]));hits=hits.filter(s=>!ack.some(a=>a[0]===s[0]&&a[8]))
+ shots=shots.filter(s=>!ack.some(a=>a[0]===s[0]))
+ hits=hits.filter(([n,k])=>{
+  const confirmed=ack.find(a=>a[0]===n&&a[8]===k)
+  if(confirmed?.[10])showTag(k,confirmed[10])
+  return !confirmed
+ })
  for(let k in avatars)if(!game.players[k]){avatars[k].tag.remove();dispose(avatars[k].g);delete avatars[k]}
  Object.entries(game.players).forEach(([k,a],i)=>{
  if(k===id||!a.pos)return
@@ -1034,7 +1021,7 @@ function launch(s,k){
  if(!g){g=item(scene,type);combine(g)}
  else scene.add(g)
  g.rotation.set(0,0,0);g.position.set(x,y,z)
- balls.push({n,g,k,type,vel:new V(dx,dy,dz),age:0})
+ balls.push({n,g,k,type,release:new V(x,y,z),vel:new V(dx,dy,dz),age:0})
 }
 let contact=false
 function toss(melee=false){
@@ -1061,7 +1048,7 @@ function swingContact(){
  best=dist;hit=[k,point]
  }
  }
- if(hit)tagPlayer(n,...hit,index)
+ if(hit)tagPlayer(n,...hit,index===3?3:4+index)
 }
 // Air is the absolute height of the feet. A roof is a separate walking
 // plane, so its obstacles never obstruct movement in the hall below.
@@ -1170,9 +1157,17 @@ function clearPath(from,to){
  }
  return true
 }
-function tagPlayer(n,k,p,type){
- if(solo){if(!damage(game.players[k],time(),type))return;player().score++}else hits.push([n,k])
- burst(p);flash('+1  '+game.players[k].name);tone(850)
+function showTag(key,amount){
+ flash('+1  '+(game.players[key]?.name||'Tag')+' · −'+amount+' HP')
+}
+function tagPlayer(n,k,p,type,range=0){
+ if(solo){
+  const taken=damage(game.players[k],time(),type,range)
+  if(!taken)return
+  player().score++
+  showTag(k,taken)
+ }else hits.push([n,k])
+ burst(p);tone(850)
 }
 function burst(p){
  for(let i=0;i<8;i++){let g=box(scene,colors[i%8],p.x,p.y,p.z,.038,.066,.025);effects.push({g,v:new V(Math.random()*8-4,Math.random()*6,Math.random()*8-4),age:0})}
@@ -1187,10 +1182,10 @@ function physics(dt){
  let t=v.g.position
  let high=2.16*v.height
  if(p.y<t.y+high+.1&&p.y>t.y-.1&&Math.hypot(p.x-t.x,p.z-t.z)<[.61,.76,.54][b.type]&&clearPath(p,new V(t.x,Math.min(t.y+high,p.y),t.z))){
- tagPlayer(b.n,k,p,b.type);return recycle(b)
+ tagPlayer(b.n,k,p,b.type,b.release.distanceTo(new V(t.x,t.y+1.65-.84*v.duck,t.z)));return recycle(b)
  }
  }
- }else if(solo&&p.distanceTo(cam.position)<.68&&p.y<cam.position.y+.42&&clearPath(p,cam.position)&&damage(player(),time(),b.type)){game.players[b.k].score++;flash(game.players[b.k].name+' tagged you!');burst(p);return recycle(b)}
+ }else if(solo&&p.distanceTo(cam.position)<.68&&p.y<cam.position.y+.42&&clearPath(p,cam.position)&&damage(player(),time(),b.type,b.release.distanceTo(cam.position))){game.players[b.k].score++;flash(game.players[b.k].name+' tagged you!');burst(p);return recycle(b)}
  return true})
  effects=effects.filter(o=>{o.g.position.addScaledVector(o.v,dt);o.v.y-=12*dt;o.g.rotation.z+=dt*10;if((o.age+=dt)>.55)return dispose(o.g),false;return true})
 }
@@ -1259,7 +1254,7 @@ function frame(now){
  const small=range>(software?49:625)
  if(v.rig.close){
   const closeLimit=v.rig.mesh.geometry===v.rig.close?7:6
-  v.rig.mesh.geometry=range<closeLimit**2&&scale>.62?v.rig.close:v.rig.standard
+  v.rig.mesh.geometry=range<closeLimit**2&&(software||scale>.62)?v.rig.close:v.rig.standard
  }
  const body=v.rig.mesh.geometry
  body.setDrawRange(0,small?body.userData.distantCount:Infinity)
@@ -1289,7 +1284,7 @@ function frame(now){
  }
  }
  for(const geo of scenery){
- const distant=cam.position.distanceToSquared(geo.boundingSphere.center)>26*26
+ const distant=cam.position.distanceToSquared(geo.boundingSphere.center)>18*18
  geo.setDrawRange(0,distant?geo.userData.distantCount:Infinity)
  }
  for(let s=0;s<5;s++)physics(dt/5)

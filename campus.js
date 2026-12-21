@@ -87,8 +87,14 @@ export function paintShadows(c,blocks,soft){
  c.save();c.scale(2048/96,2048/96);c.translate(48,48)
  for(const [x,z,w,d,h,base] of blocks){
   if(base)continue
+  if(h>=3.3&&w<.6&&w>.3){
+   const shade=c.createRadialGradient(x,z,0,x,z,2.9)
+   shade.addColorStop(0,'#1a294885');shade.addColorStop(1,'#21405200')
+   c.fillStyle=shade;c.fillRect(x-3,z-3,6,6)
+  }
   c.shadowBlur=soft?12:7;c.shadowColor='#142745a0'
   c.fillStyle='#182e4880';c.fillRect(x-w/2,z-d/2,w,d)
+  c.shadowBlur=0
   if(!soft)continue
   c.shadowBlur=0
   const u=h*.49,v=h*.37
@@ -138,10 +144,10 @@ export function directory(c){
 // Walk-through broadcast halls, with one wide entrance on each elevation.
 // The sixth collider value is a lower bound for overhead structures.
 export const halfWidth=47.5,halfDepth=42
-export function perimeter(B,blocks,label,tree,O){
+export function perimeter(B,blocks,label,tree,O,R=B){
  function solid(color,x,z,w,d,h,base=0){
   blocks.push([x,z,w,d,h,base])
-  B(color,x,(base+h)/2,z,w,h-base,d)
+  R(color,x,(base+h)/2,z,w,h-base,d)
  }
  for(const i of [-1,1]){
   const x=i*34,accent=i>0?0x00bec1:0xff7d38,navy=0x173451
@@ -151,7 +157,7 @@ export function perimeter(B,blocks,label,tree,O){
   B(0x304865,x,.03,0,3.42,.012,18)
   B(0x304865,x,.04,0,10,.012,3.42)
   solid(0x263951,x,0,10.9,18.9,deck,4.55)
-  B(0xfff2dc,x,4.97,0,10.92,.208,18.92)
+  R(0xfff2dc,x,4.97,0,10.92,.208,18.92)
   rooftop(B,blocks,x,accent)
   for(const j of [-1,1]){
    B(accent,x+j*1.63,.06,0,.09,.015,18)

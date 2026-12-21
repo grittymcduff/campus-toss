@@ -12,7 +12,7 @@ Click to capture the mouse and click again to throw or swing. Use WASD to move, 
 
 East Hall and West Hall sit along the outer track. Each has four open doorways, low counters for crouching and tall equipment racks. The arena measures 95 by 84 metres. Find the yellow ladders on the north and south ends of either hall. Press E or tap the prompt to climb up or down. Crouch behind low rooftop walls or stand behind the central ventilation unit. You can drop from an open edge without losing health.
 
-Each round starts at 100 HP. Mouse hits cost 18 HP, football hits 35, laptop hits 52 and cricket bat hits 80. A close swing uses the same damage as a throw with that item. Each tag scores one point. Eight hearts are scattered across the map. Each restores up to 35 HP and reappears at another location after 8.5 seconds. At zero HP you respawn after three seconds.
+Each round starts at 100 HP. At close range, mouse hits cost 18 HP, football hits 35, laptop hits 52 and cricket bat hits 80. Throws lose 2% of base damage per 15 feet (4.572 metres), up to 20% at 150 feet. Damage rounds to the nearest HP after falloff. Swings always deal base damage. Each tag scores one point. Eight hearts are scattered across the map. Each restores up to 35 HP and reappears at another location after 8.5 seconds. At zero HP you respawn after three seconds.
 
 ## Players and reconnects
 

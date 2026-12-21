@@ -10,7 +10,7 @@ export const profiles=[
 export const uniform=['#ff7139','#19bbbc','#b674ef','#ffbe17','#ed4873','#3677ec','#92ce35','#ed76c9','#388987','#303e55','#233450','#52677c','#969aa5']
 export const skinColors=['#ffe0bb','#f5ba8f','#cf885c','#935232','#6e3c28']
 const V=T.Vector3,pi=Math.PI
-export function makeCrew(look,detail=false){
+export function makeCrew(look,detail=false,distant=false){
  const [shirt,tone,hairStyle,glasses,role=0]=look
  const slim=role===1||role===4,vest=role===1,jacket=role===2||role===4,tech=role===3
  const skin=skinColors[tone],cloth=uniform[shirt],hair=['#422729','#281922','#241b23','#45302a','#301f2a'][role]
@@ -43,6 +43,10 @@ export function makeCrew(look,detail=false){
   if(!detail&&rows.length>2&&rows[0][0]>.1&&rows.at(-1)[0]<1.75){
    // Preserve seams and joint rings while dropping shallow sub-pixel folds.
    rows=rows.filter((row,k)=>!k||k===rows.length-1||row[0]-rows[k-1][0]>.031)
+  }
+  if(distant){
+   n=Math.min(6,n)
+   if(rows.length>4)rows=rows.filter((_,k)=>k%2===0||k===rows.length-1)
   }
   if(detail&&rows.length>2){
    const line=rows.map(([y,w,d,u=0,v=0,l=1])=>[y,w,d,u,v,l])
@@ -89,6 +93,7 @@ export function makeCrew(look,detail=false){
  const orb=(b,c,x,y,z,w,h,d,rz=0,rx=0,round=false)=>add(b,c,new T.SphereGeometry(1,round?(detail?16:10):(detail?9:6),round?(detail?10:7):(detail?6:4)).scale(w,h,d),x,y,z,rz,rx)
  const box=(b,c,x,y,z,w,h,d,rz=0,rx=0,ry=0)=>add(b,c,new T.BoxGeometry(w,h,d),x,y,z,rz,rx,ry)
  function trim(b,c,path,r,n=detail?5:3){
+  if(distant)return
   let curve=new T.CatmullRomCurve3(path.map(x=>new V(...x)))
   add(b,c,new T.TubeGeometry(curve,(path.length-1)*(detail?3:1),r,n,false),0,0,0)
  }
@@ -232,6 +237,7 @@ export function makeCrew(look,detail=false){
  }
  // The same swept curves form tapered locks, brows and fabric piping.
  function sweep(b,c,path,r,taper=.75,sides=detail?9:4){
+  if(distant&&r<.035)return
   const curve=new T.CatmullRomCurve3(path.map(v=>new V(...v)))
   const count=(path.length-1)*(detail?5:1)
   const tube=new T.TubeGeometry(curve,count,r,sides,false),p=tube.attributes.position
@@ -277,7 +283,7 @@ export function makeCrew(look,detail=false){
  sweep(head,'#fff4e1',[[-.042,1.842,.145],[-.022,1.838,.155],[.012,1.836,.157],[.041,1.844,.146]],.0065,.94)
  // Skull-fitting hair shell with a low nape and cut-in temples.
  const hairLight=new T.Color(hair).multiplyScalar(role===2?1.42:1.84)
- const capStart=points.length/3,lon=detail?42:14,lat=detail?13:5
+ const capStart=points.length/3,lon=detail?42:distant?8:14,lat=detail?13:distant?3:5
  for(let k=0;k<=lat;k++)for(let m=0;m<lon;m++){
   const a=m*2*pi/lon,f=Math.cos(a),v=k/lat
   const border=2.18-1.06*T.MathUtils.smoothstep(f,-.45,.74)+.043*Math.sin(5*a)

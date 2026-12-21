@@ -31,6 +31,7 @@ let healed=await call(1,'poll',{pos:[h.x,1.65,h.z,0]})
 assert.equal(healed.players[ids[1]].hp,100)
 assert.deepEqual((await call(0,'poll')).hearts,healed.hearts)
 assert(healed.hearts[0].ready>Date.now())
+await call(1,'poll',{pos:[0,1,0,0],pickup:false})
 for(let j=2;j<=4;j++)await call(0,'poll',{...packet,shots:[[j,0,0,0,0,0,0,1]],hits:[[j,ids[1]]]})
 let down=await call(1,'poll')
 assert.equal(down.players[ids[1]].hp,0)
@@ -50,6 +51,7 @@ console.log('800 moves in',queries,'SQL queries')
 let mix=await Promise.all([call(0,'poll',{...packet,shots:[[5,3,1,2,3,0,0,1]],hits:[[5,ids[1]]]}),call(1,'poll',{pos:[1,.81,-2,0,1],pickup:false})])
 assert.deepEqual(mix[0].players[ids[1]].pos,[1,.81,-2,0,1])
 assert.equal(mix[0].players[ids[1]].hp,20)
+for(let i=2;i<8;i++)await call(i,'poll',{pos:[0,1,0,0],pickup:false})
 for(const [type,amount] of [35,52,18,80,35,52,18].entries()){
  const n=6+type,target=ids[2+type%6]
  const state=await call(0,'poll',{...packet,shots:[[n,type,0,0,0,0,0,1]],hits:[[n,target]]})
@@ -59,6 +61,15 @@ for(const [type,amount] of [35,52,18,80,35,52,18].entries()){
 await call(0,'poll',{pos:packet.pos,shots:[[13,2,0,0,0,0,0,1],[14,1,0,0,0,0,0,1]]})
 const delayed=await call(0,'poll',{pos:packet.pos,hits:[[13,ids[3]]]})
 assert.equal(delayed.players[ids[3]].hp,30)
+// Release at zero, move up next to the target before confirming the tag.
+await call(0,'poll',{pos:[0,1,0,0],shots:[[15,0,0,1,0,0,0,28]]})
+await call(4,'poll',{pos:[0,1,22.86,0],pickup:false})
+const farHit={pos:[0,1,22,0],hits:[[15,ids[4]]],pickup:false}
+for(let retry=0;retry<2;retry++){
+ const state=await call(0,'poll',farHit)
+ assert.equal(state.players[ids[4]].hp,50)
+ assert.equal(state.players[ids[0]].shots.at(-1)[10],32)
+}
 assert.equal((await call(0,'leave')).host,ids[1]);console.log('passed')
 let saved=crypto.randomUUID(),other=crypto.randomUUID()
 async function join(i,action,fields={},status=200){
@@ -144,20 +155,32 @@ console.log('Map area, six cars, mantle routes and solid cover passed')
 import {makeCrew,profiles,pose} from './crew.js'
 for(const [name,,look] of profiles){
  const [game,studio]=[false,true].map(level=>makeCrew(look,level))
+ const far=makeCrew(look,false,true)
+ assert(far.mesh.geometry.userData.distantCount<game.mesh.geometry.userData.distantCount)
+ for(const a of Object.values(far.mesh.geometry.attributes))assert(a.array.every(Number.isFinite))
  const detailed=studio.mesh.geometry
  assert(detailed.index.count/3>24000)
  for(const a of Object.values(detailed.attributes))assert(a.array.every(Number.isFinite))
  assert.equal(game.mesh.skeleton.bones.length,15)
- for(const rig of [game,studio]){
+ for(const rig of [game,studio,far]){
   rig.throwing=.55
   pose(rig,.04,1.5,5,1,0,.25,.75)
   rig.mesh.updateMatrixWorld(true)
  }
  for(const [i,joint] of game.mesh.skeleton.bones.entries()){
-  const other=studio.mesh.skeleton.bones[i]
+  for(const model of [studio,far]){
+  const other=model.mesh.skeleton.bones[i]
   assert.equal(joint.name,other.name)
   assert(joint.matrixWorld.equals(other.matrixWorld))
-  assert(game.mesh.skeleton.boneInverses[i].equals(studio.mesh.skeleton.boneInverses[i]))
+  assert(game.mesh.skeleton.boneInverses[i].equals(model.mesh.skeleton.boneInverses[i]))
+  }
  }
  console.log(name,detailed.index.count/3,'triangles, matching skeletons')
 }
+
+import {hitPower} from './health.js'
+assert.deepEqual([0,1,2,3].map(t=>hitPower(t,0)),[35,52,18,80])
+assert.deepEqual([0,1,2].map(t=>hitPower(t,4.572)),[34,51,18])
+assert.deepEqual([0,1,2].map(t=>hitPower(t,22.86)),[32,47,16])
+for(const d of [45.72,100,120])assert.deepEqual([0,1,2,3,4,5,6].map(t=>hitPower(t,d)),[28,42,14,80,35,52,18])
+console.log('Range falloff, cap, full melee damage and duplicate hits passed')

@@ -75,7 +75,13 @@ export async function sync(req,db){
  a.shots=a.shots.slice(-10)
  for(let [n,target] of hits.slice(0,5)){
  let s=a.shots.find(v=>v[0]===n)
- if(s&&!s[8]&&target!==id&&Object.hasOwn(p,target)&&active(target)){s[8]=target;s[9]=now;if(damage(p[target],now,s[1]))a.score++}
+ if(s&&!s[8]&&target!==id&&Object.hasOwn(p,target)&&active(target)){
+ // Use the recorded release point, even if the thrower has moved since then.
+ const at=motion[target]?.p||p[target].pos
+ const range=at?Math.hypot(at[0]-s[2],at[1]-s[3],at[2]-s[4]):0
+ s[8]=target;s[9]=now;s[10]=damage(p[target],now,s[1],range)||0
+ if(s[10])a.score++
+ }
  }
  }
  }
