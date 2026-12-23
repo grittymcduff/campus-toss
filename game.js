@@ -1,3 +1,8 @@
+import {dress} from './tailoring.js'
+import {QualityControl,profileFor,startPreset,ratio} from './quality.js'
+import {closeProp} from './kit.js'
+import {tour} from './tour.js'
+import {assets,lighting,surface,contacts} from './light.js'
 import {Motion} from './motion.js'
 import {rounded,windshield,foliage,curtainWall} from './landscape.js'
 import {cars,carBounds,carFloor,hood,cabin,mantleTarget,vault,colliderIndex,intersects} from './terrain.js'
@@ -10,7 +15,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 const $=s=>document.querySelector(s), panel=$('section'), modal=$('dialog'), hud=$('#hud'), main=$('main')
 const paths={pin:'M19 10q0 5-7 12Q5 15 5 10a7 7 0 1 1 14 0M14 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0',sound:'M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14',mute:'M3 9h4l5-5v16l-5-5H3zM16 10l5 5m0-5-5 5',help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2q-2 1-2 3M12 17v.1',user:'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21q0-7 8-7t8 7',team:'M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21q0-7 7-7t7 7M17 4q6 3 0 7M18 15q4 1 4 6',plus:'M12 4v16M4 12h16',solo:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0M12 1v4m0 14v4M1 12h4m14 0h4'}
 const icon=k=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'
-$('#place').innerHTML=icon('pin')+'Bristol Campus'
+$('#place').innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg>Graphics lab'
 $('#help').insertAdjacentHTML('afterbegin',icon('help'))
 let audio,muted=false
 function tone(f=500,d=.12){if(muted)return;try{audio??=new AudioContext();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.frequency.exponentialRampToValueAtTime(f*1.65,audio.currentTime+d);g.gain.value=.06;g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}catch{}}
@@ -79,7 +84,7 @@ function customize(){
  stage.onpointermove=turn;stage.onlostpointercapture=()=>drag=null
  function refresh(){
   if(rig)dispose(rig.mesh)
-  rig=makeCrew(draft,true);scene.add(rig.mesh)
+  rig=makeCrew(draft,true);dress(rig.mesh,true);scene.add(rig.mesh)
   modal.querySelectorAll('[data-role]').forEach((b,i)=>b.setAttribute('aria-pressed',i===draft[4]))
   const opts=[[profiles[draft[4]][2][0],0,1,2,3,4,5,6,7],[0,1,2,3,4],['Hair','Cap','Bun','Headset'],['No glasses','Glasses']]
   ;['#dyes','#tones','#hair','#glasses'].forEach((key,i)=>{
@@ -128,6 +133,7 @@ function remember(){
 }
 function duration(){return game.duration||120000}
 function home(join=false,error=''){
+ $('#place').hidden=false
  panel.innerHTML='<div class="row profile"><label for="name">Your name</label><button id="custom">'+portrait(outfit)+'Customize</button></div><label><div class="field">'+icon('user')+'<input id="name" autocomplete="nickname" maxlength="16" placeholder="Enter your name"></div></label>'+(join?'<label>Room code<input id="code" maxlength="5" placeholder="ABCDE" style="text-transform:uppercase"></label><button class="gold" id="enter">'+icon('team')+'Join Room</button><button class="plain" id="back">Back</button>':'<button class="gold" id="create">'+icon('plus')+'Create Room</button><button id="join">'+icon('team')+'Join Room</button><button class="plain" id="solo">'+icon('solo')+'Solo Practice</button>')+'<b id="error" hidden></b>'
  $('#custom').onclick=customize
  if(!join&&recent&&Date.now()-recent.at<86400000){
@@ -194,6 +200,7 @@ async function sync(action='poll'){
 async function copyInvite(e){let url=location.origin+location.pathname+'#'+code;try{await navigator.clipboard.writeText(url);e.target.textContent='Link copied!';setTimeout(()=>e.target.textContent='Copy invite link',2000)}catch{prompt('Copy this link',url)}}
 let signature=''
 function lobby(){
+ $('#place').hidden=true
  let host=game.host===id,over=game.end>0,players=Object.entries(game.players).sort((a,b)=>b[1].score-a[1].score)
  let sig=JSON.stringify([host,over,players.map(([k,v])=>[k,v.name,v.score])]);if(sig===signature)return;signature=sig
  panel.innerHTML='<h2>'+(over?'Time’s up!':'Room '+code)+'</h2>'+(solo?'':'<button id="copy">Copy invite link'+(over?' · '+code:'')+'</button>')+'<div class="row"><b>'+(over?'Final scores':'Players · '+players.length+'/8')+'</b></div><div class="list">'+players.map(([k,v])=>'<div class="row"><span class="who">'+portrait(v.look||[1,1,0,0])+escapeText(v.name)+(k===id?' (you)':'')+'</span><b>'+(over?v.score:k===game.host?'Host':'')+'</b></div>').join('')+'</div>'+(host?'<button class="gold" id="start">'+(over?'Play Again':'Start Round')+'</button>':'<p>Waiting for the host to start…</p>')+'<button class="plain" id="leave">Leave</button>'
@@ -223,8 +230,9 @@ function oval(p,c,x,y,z,w,h=w,d=w,detail=1){let o=mesh(p,new T.IcosahedronGeomet
 function group(p,x=0,y=0,z=0){let g=new T.Group();p.add(g);g.position.set(x,y,z);return g}
 // Retain indexed vertices. Bake the fixed daylight into static scenery on
 // software renderers so the GPU only transforms positions and colors.
-const scenery=[]
-function combine(g,bake=false){
+const scenery=[],compactSectors=[]
+const visibleArea=new T.Frustum(),viewMatrix=new T.Matrix4()
+function combine(g,bake=false,study=false){
  const geos=[],trim=[]
  g.updateWorldMatrix(true,true)
  const inv=g.matrixWorld.clone().invert()
@@ -232,7 +240,17 @@ function combine(g,bake=false){
  const sky=new T.Color(0xe0f1ff),ground=new T.Color(0xffdecb),light=new T.Color(),normal=new V()
  g.traverse(o=>{
   if(!o.isMesh)return
-  const a=o.geometry.clone()
+  let a=o.geometry.clone()
+  if(bake&&a.type==='BoxGeometry'&&a.attributes.position.count>24){
+   // Bevelled metal trims collapse to their exact bounding boxes on the low path.
+   a.computeBoundingBox()
+   const d=a.boundingBox.getSize(new V())
+   if(Math.min(d.x,d.y,d.z)<.29||d.length()<1.25){
+    const p=a.boundingBox.getCenter(new V())
+    a.dispose()
+    a=new T.BoxGeometry(d.x,d.y,d.z).translate(p.x,p.y,p.z)
+   }
+  }
   a.applyMatrix4(new T.Matrix4().multiplyMatrices(inv,o.matrixWorld))
   const n=a.attributes.position.count,c=new Float32Array(n*3)
   if(!a.index)a.setIndex(Array.from({length:n},(_,k)=>k))
@@ -251,6 +269,7 @@ function combine(g,bake=false){
    a.deleteAttribute('tone')
   }
   a.setAttribute('color',new T.BufferAttribute(c,3))
+  if(study)a.setAttribute('finish',new T.BufferAttribute(new Float32Array(n).fill(surface(o.material.color.getHex())),1))
   a.deleteAttribute('uv')
   if(bake)a.deleteAttribute('normal')
   if(bake)a.computeBoundingBox()
@@ -293,8 +312,9 @@ function grounds(){
  grass.rotation.x=-pi/2;grass.receiveShadow=true;scene.add(grass)
  const glass=painted(1024,256,curtainWall)
  glass.wrapS=glass.wrapT=T.RepeatWrapping
- const panes=[]
+ const panes=[],buildings=[]
  function glazing(x,z,w,d,h){
+ buildings.push([x,z,w,d,h])
  for(let y=1.6;y<h;y+=3)for(let j=0;j<4;j++){
  const size=j%2?d:w
  const a=new T.PlaneGeometry(size,2).toNonIndexed()
@@ -309,14 +329,32 @@ function grounds(){
  pane.rotateY(Math.PI*j/2);pane.translate(34*i+5.29*j,2.34,5.4*k)
  panes.push(pane)
  }
- return {glazing,label,lawn,finish(){
+ return {glazing,label,lawn,grass,buildings,finish(){
  const signs=new T.Mesh(mergeGeometries(labels),new T.MeshBasicMaterial({map:painted(1024,1280,directory)}))
  scene.add(signs)
- const windows=new T.Mesh(mergeGeometries(panes),new T.MeshBasicMaterial({map:glass}));scene.add(windows)
+ const windows=new T.Mesh(mergeGeometries(panes),new T.MeshBasicMaterial({map:glass}));this.windows=windows;scene.add(windows)
  }}
 }
-function leatherBall(g){
- const texture=painted(512,256,(ctx,rand)=>{
+function leatherBall(g,deluxe=false){
+ const texture=deluxe?painted(1024,512,(ctx,rand)=>{
+  ctx.fillStyle='#672617';ctx.fillRect(0,0,1024,512)
+  for(let row=0;row<104;row++)for(let i=0;i<180;i++){
+   const x=i*5.8+row%2*2.9+rand()*.86,y=row*5+rand()*.73
+   ctx.fillStyle=['#974023','#9b3b21','#a34628','#a44323'][(rand()*4)|0]
+   ctx.beginPath();ctx.ellipse(x,y,2.9,2.51,rand()*.28,0,2*pi);ctx.fill()
+   ctx.fillStyle='#f9914d88';ctx.fillRect(x-1.5,y-1.9,2.8,1.15)
+  }
+  ctx.fillStyle='#ffe8c4'
+  for(const y of [127,360])ctx.fillRect(0,y,1024,25)
+  for(let x=0;x<1024;x+=256){
+   ctx.fillStyle='#4d1b13';ctx.fillRect(x-2,0,5,512)
+   ctx.fillStyle='#dc7846';ctx.fillRect(x+3,0,1,512)
+   for(let y=5;y<510;y+=9)for(const sign of [-1,1])ctx.fillRect(x+sign*6,y,1.5,5)
+  }
+  ctx.translate(308,256);ctx.rotate(-pi/2)
+  ctx.fillStyle='#ffd696';ctx.font='italic 900 21px sans-serif';ctx.textAlign='center'
+  ctx.fillText('CAMPUS',0,0)
+ }):painted(512,256,(ctx,rand)=>{
  ctx.fillStyle='#a64024';ctx.fillRect(0,0,512,256)
  for(let i=0;i<23000;i++){
  ctx.fillStyle=i%2?'#4b1c1980':'#ffbc844d';ctx.fillRect(rand()*512,rand()*256,1.3,1.2)
@@ -324,61 +362,73 @@ function leatherBall(g){
  ctx.fillStyle='#fff1d8';for(let y of [61,183])ctx.fillRect(0,y,512,12)
  ctx.fillStyle='#56221a';for(let x of [0,128,256,384])ctx.fillRect(x,0,2,256)
  })
- const geo=new T.SphereGeometry(1,software?16:36,software?12:28)
+ const geo=new T.SphereGeometry(1,deluxe?76:software?16:36,deluxe?56:software?12:28)
  const pos=geo.attributes.position
  for(let i=0;i<pos.count;i++){
  let y=pos.getY(i),r=.149*(1-.32*y*y)
  pos.setXYZ(i,pos.getX(i)*r,.248*y,pos.getZ(i)*r)
  }
  geo.rotateZ(-pi/2);geo.rotateX(-.58);geo.computeVertexNormals()
- const ball=new T.Mesh(geo,new T.MeshLambertMaterial({map:texture}));g.add(ball)
+ const ball=new T.Mesh(geo,new T.MeshPhongMaterial({map:texture,bumpMap:texture,bumpScale:.0023,specular:0x363334,shininess:24}));g.add(ball)
  const seam=group(g);seam.rotation.x=-.58
  for(let i=-4;i<=4;i++){
  let x=i*.023,z=.151-.149*.82*(x/.248)**2
- oval(seam,0xfff5df,x,0,z,.007,.026,.005,1)
+ oval(seam,0xfff5df,x,0,z,.007,.026,.005,deluxe?3:1)
  }
  oval(seam,0xfff6df,0,0,.15,.112,.006,.005,2)
  combine(seam)
 }
 
 function init(){
- renderer=new T.WebGLRenderer({antialias:false,powerPreference:"high-performance"});document.body.prepend(renderer.domElement)
+ const test=document.createElement('canvas').getContext('webgl2')
+ const ext=test?.getExtension('WEBGL_debug_renderer_info')
+ const aa=profileFor(ext?test.getParameter(ext.UNMASKED_RENDERER_WEBGL):'')==='discrete'
+ test?.getExtension('WEBGL_lose_context')?.loseContext()
+ renderer=new T.WebGLRenderer({antialias:aa,powerPreference:"high-performance"});document.body.prepend(renderer.domElement)
  const gl=renderer.getContext?.(),debug=gl?.getExtension('WEBGL_debug_renderer_info')
- software=!!debug&&/swiftshader|llvmpipe|software/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL))
+ profile=profileFor(debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'')
+ software=profile==='software';compact=profile!=='discrete';qualityControl=new QualityControl(profile)
  if(software)scale=.33
  scene=new T.Scene();cam=new T.PerspectiveCamera(70,1,.025,150);cam.rotation.order='YXZ';scene.add(cam)
  scene.background=new T.Color(0x78c7f9);scene.fog=new T.FogExp2(0xd1e9fc,.011)
- scene.add(new T.HemisphereLight(0xe0f1ff,0xffdecb,1.68));let sun=new T.DirectionalLight(0xffefd3,2.24);sun.position.set(21,43,16);scene.add(sun)
+ const hemi=new T.HemisphereLight(0xe0f1ff,0xffdecb,1.68);scene.add(hemi);let sun=new T.DirectionalLight(0xffefd3,2.24);sun.position.set(21,43,16);scene.add(sun)
  const sky=new T.Mesh(new T.SphereGeometry(114,32,16),new T.MeshBasicMaterial({map:painted(2048,1024,atmosphere),side:T.BackSide,depthWrite:false,fog:false}))
  scene.add(sky)
- if(renderer.shadowMap&&!software){
+ if(renderer.shadowMap){
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap
  renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true
- sun.castShadow=true;sun.shadow.mapSize.set(touch?1024:2048,touch?1024:2048)
+ sun.castShadow=true;sun.shadow.mapSize.set(software?1024:compact||touch?2048:4096,software?1024:compact||touch?2048:4096)
  Object.assign(sun.shadow.camera,{left:-60,right:60,bottom:-60,top:60,near:1,far:106})
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.045;sun.shadow.bias=-.00015
  }
+ const trees=[],beds=[],flowers=[],lowWalls=[],real=group(scene),classicTrees=group(scene),original=new Set(),crowns=new Set()
  world=group(scene)
  const B=(...a)=>box(world,...a)
  const O=(c,x,y,z,w,h,d,detail=1)=>{
-  const o=oval(world,c,x,y,z,w,h,d,software?detail:Math.max(1,detail))
-  if(!detail&&software)o.geometry.attributes.normal.copy(o.geometry.attributes.position)
+  const o=oval(world,c,x,y,z,w,h,d,compact?detail:Math.max(1,detail))
+  if(!detail&&compact)o.geometry.attributes.normal.copy(o.geometry.attributes.position)
+  if(w>.32)beds.push([x,y,z,w,h,d])
+  else flowers.push([x,y,z,c])
+  original.add(o)
   return o
  }
- const R=(c,x,y,z,w,h,d,r)=>software&&!r?B(c,x,y,z,w,h,d):mesh(world,rounded(w,h,d,r),c,x,y,z)
+ const R=(c,x,y,z,w,h,d,r)=>compact&&!r&&Math.min(w,h,d)<.18?B(c,x,y,z,w,h,d):mesh(world,rounded(w,h,d,r),c,x,y,z)
  const surfaces=grounds()
  function tree(x,z,palette){
+ trees.push([x,z,palette])
+ const first=world.children.length
  const colors=[[0xc54b20,0xf47818,0xffad19,0xffce39],[0x327936,0x57a32d,0x84c432,0xb5dc3c],[0x9f3231,0xdd4329,0xf86128,0xff9134]][palette]
  mesh(world,new T.CylinderGeometry(.17,.32,3.45,7),0x74412b,x,1.725,z)
  for(let j of [-1,1])mesh(world,new T.CylinderGeometry(.072,.17,1.9,7),0x784531,x+j*.48,2.83,z).rotation.z=-j*.65
- const count=software?6:13
+ const count=compact?6:13
  for(let n=0;n<count;n++){
  const a=n*2.4+x,t=n/count,r=n?1.62*Math.sqrt(1-t):0,y=n?3.35+t*2.62:4.36
  const l=n?1.15+.18*Math.sin(n*5):1.97
- const crown=mesh(world,foliage(a,software),colors[n?Math.min(3,Math.floor(t*3.55+.32*Math.sin(a)+.35)):0],x+r*Math.cos(a),y,z+r*Math.sin(a))
+ const crown=mesh(world,foliage(a,compact),colors[n?Math.min(3,Math.floor(t*3.55+.32*Math.sin(a)+.35)):0],x+r*Math.cos(a),y,z+r*Math.sin(a))
  crown.scale.set(l*1.17,l,l)
- crown.rotation.y=a
+ crowns.add(crown);crown.rotation.y=a
  }
+ for(const o of world.children.slice(first))original.add(o)
  }
  function satellite(x,z,height,r,side,angle){
  // Local +Y is the focus axis, with the receiver supported from three rim points.
@@ -474,7 +524,7 @@ function init(){
  }
  for(let i=0;i<(software?40:64);i++){
  let a=software?i*pi/20:i*.61,x=Math.sin(a)*63,z=Math.cos(a)*63
- mesh(world,foliage(i,true,software),[0xe88925,0x83b737,0x34794f][i%3],x,4,z).scale.set(6,5+i%6,6)
+ mesh(world,foliage(i,true,software),[0xe88925,0x83b737,0x34794f][i%3],x,4,z).scale.set(6,5+i%6,6);original.add(world.children.at(-1));crowns.add(world.children.at(-1))
  }
  for(let x of [-8,8])for(let z of [-14,14,0]){
  B(0x275942,x,.44,z,4,.85,1);B(0x488f33,x,.92,z,4.06,.52,1.12)
@@ -502,7 +552,7 @@ function init(){
  const uv=masonry.attributes.uv
  for(let k=0;k<uv.count;k++)uv.setX(k,uv.getX(k)*(k<8?.15:1))
  const wall=new T.Mesh(masonry,brick)
- wall.position.set(x,.65,z);wall.castShadow=wall.receiveShadow=true;scene.add(wall)
+ wall.position.set(x,.65,z);wall.castShadow=wall.receiveShadow=true;scene.add(wall);lowWalls.push(wall)
  B(0x733d32,x,1.26,z,4.24,.075,.65)
  B(0xc6ac90,x,.095,z,4.27,.19,.68)
  R(0xf6ecce,x,1.34,z,4.34,.13,.72)
@@ -612,7 +662,11 @@ function init(){
  }
  }
  localBlocks=colliderIndex(blocks)
- paintShadows(surfaces.lawn.image.getContext('2d'),blocks,software)
+ if(compact){
+  const ctx=surfaces.lawn.image.getContext('2d')
+  ctx.resetTransform()
+  paintShadows(ctx,blocks,true)
+ }
  // Batch nearby geometry together so off-camera wings are culled as units.
  const sectors=new Map()
  for(const obj of [...world.children]){
@@ -621,35 +675,59 @@ function init(){
  sectors.get(key).add(obj)
  }
  for(const sector of sectors.values()){
- combine(sector,software)
+ const variant=group(real)
+ for(const o of sector.children)if(!original.has(o))variant.add(o.clone())
+ if(variant.children.length){
+  combine(variant,false,true)
+  variant.children[0].castShadow=variant.children[0].receiveShadow=true
+ }
+ const old=group(classicTrees)
+ for(const o of [...sector.children])if(crowns.has(o))old.add(o)
+ if(old.children.length){
+  combine(old,compact)
+  old.children[0].castShadow=old.children[0].receiveShadow=true
+ }
+ if(!sector.children.length)continue
+ combine(sector,compact)
  const shell=sector.children[0]
  shell.castShadow=shell.receiveShadow=true
+ if(compact){shell.geometry.computeBoundingBox();compactSectors.push(shell)}
  }
+ const fresh=painted(2048,2048,quad)
+ contacts(fresh,blocks)
+ applyStyle=lighting({renderer,cam,scene,world,classicTrees,real,sun,hemi,sky,surfaces:{...surfaces,lawn:fresh},trees,beds,flowers,tex:studyTextures,software,lowWalls,compact})
  held=group(cam);resize()
 }
-let scale=1,software=false,sampleAt=0,samples=0,fastWindows=0
+let scale=1,software=false,profile,compact,qualityControl,sampleAt=0,samples=0,slowFrames=0,prevFrame=0
 function resize(){
  if(!renderer)return
  cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
- const budget=Math.sqrt((software?921600:1850000)/(innerWidth*innerHeight))
- renderer.setPixelRatio(scale*Math.min(1.5,devicePixelRatio,budget));renderer.setSize(innerWidth,innerHeight)
+ renderer.setPixelRatio(ratio(profile,innerWidth,innerHeight,devicePixelRatio,nativeSize,scale))
+ renderer.setSize(innerWidth,innerHeight)
+}
+function startMeter(now=performance.now()){
+ sampleAt=now;samples=0;prevFrame=0;slowFrames=0
+ qualityControl?.reset()
 }
 function monitor(now){
- if(document.hidden||paused){sampleAt=now;samples=0;return}
- let elapsed=now-sampleAt
+ if(document.hidden||paused){startMeter(now);return}
+ if(prevFrame&&now-prevFrame>1000/30+.5)slowFrames++
+ prevFrame=now
+ const elapsed=now-sampleAt
  samples++
  if(elapsed<850)return
- const rate=samples*1000/elapsed
- fpsLabel.textContent=Math.round(rate)+' FPS'
+ const rate=samples*1000/elapsed,fraction=slowFrames/samples
+ fpsLabel.textContent=Math.round(rate)+' FPS · '+styles[style]+(touch?'':' [G] · '+renderer.domElement.width+'×'+renderer.domElement.height)
+ updateMeter(rate)
  fpsLabel.style.color=rate<30?'#ffcb60':'#e1fff2'
- samples=0;sampleAt=now
- const old=scale
- if(rate<39){scale=Math.max(software ? .245:.45,scale*(rate<33 ? .76:.92));fastWindows=0}
- else if(rate>53){if(++fastWindows>=4){scale=Math.min(1,scale+.07);fastWindows=0}}
- else fastWindows=0
- if(old!==scale)resize()
+ samples=0;sampleAt=now;slowFrames=0
+ if(nativeSize||viewing||pendingMode!==null)return
+ const next=qualityControl.update(style,scale,rate,fraction)
+ if(next.mode!==style){setMode(next.mode);flash(styles[style]+' · Auto')}
+ if(next.scale!==scale){scale=next.scale;resize()}
 }
-addEventListener('resize',resize)
+addEventListener('resize',()=>{resize();startMeter();refresh()})
+document.addEventListener('visibilitychange',()=>startMeter())
 function item(parent,k){
  let g=group(parent)
  if(k===0){
@@ -672,6 +750,18 @@ function item(parent,k){
 }
 function dispose(g){g.removeFromParent();g.traverse(o=>{o.geometry?.dispose();o.material?.map?.dispose();o.material?.dispose()})}
 const equipment=[]
+function showProp(k){
+ const slot=equipment[k]
+ if(!slot)return
+ if(style===3&&!slot.deluxe){
+  const model=slot.deluxe=closeProp(k,painted)
+  if(k===0)leatherBall(model,true)
+  model.rotation.copy(slot.basic.rotation)
+  slot.add(model)
+ }
+ slot.basic.visible=style!==3
+ if(slot.deluxe)slot.deluxe.visible=style===3
+}
 function select(k){
  if(swing>0)return
  index=(k+4)%4;swing=0;$('#throw').textContent=index===3?'Swing':'Toss';held.clear()
@@ -682,6 +772,7 @@ function select(k){
  if(index===0){g=group(slot);leatherBall(g);g.rotation.set(.12,-.39,.32)}
  else{g=item(slot,index);combine(g);g.rotation.set(.25,-.45,.21)}
  if(index===3)g.rotation.set(-.45,-.2,.12)
+ slot.basic=g
  let y=[-.15,-.075,-.09,-.09][index]
  // Build one continuous grip and tapered cuff around the original item pivot.
  const grip=group(slot),skin=skins[outfit[1]],fabric=outfit[4]===1?'#9da5b0':shirts[outfit[0]]
@@ -711,26 +802,52 @@ function select(k){
  }
  combine(grip)
  }
+ showProp(index)
  $('#items').innerHTML=['Football','Laptop','Mouse','Cricket bat'].map((n,i)=>'<span style="color:'+(i===index?'#ffce32':'white')+'">'+(i+1)+' '+n+'<small>'+power[i]+' BASE</small></span>').join('')
  $('#items').childNodes.forEach((s,i)=>s.onclick=()=>select(i))
 }
-function avatar(k,a,i){
- const look=a.look||profiles[i%5][2],rig=makeCrew(look,false,software)
- rig.standard=rig.mesh.geometry
- // The two meshes share identical skin indices and inverse bind poses.
- // Retain a single live skeleton, including the prop attachment on the hand.
- {
-  const high=makeCrew(look,!software).mesh
-  rig.close=high.geometry
-  high.material.dispose();high.skeleton.dispose()
+function character(look){
+ const rig=makeCrew(look,false,software)
+ rig.look=look
+ rig.mesh.layers.enable(3)
+ if(compact){
+  // An animated rig can crouch, lunge or extend a hand past its rest pose.
+  rig.mesh.boundingSphere=new T.Sphere(new V(0,1.06,0),1.68)
+  rig.mesh.frustumCulled=true
  }
+ rig.standard=rig.mesh.geometry
  const g=group(scene);g.add(rig.mesh)
  g.addEventListener('removed',()=>{
   rig.mesh.skeleton.dispose()
+  if(rig.mesh.tailoredMaterial){
+   const unused=rig.mesh.material===rig.mesh.tailoredMaterial?rig.mesh.standardMaterial:rig.mesh.tailoredMaterial
+   unused.dispose()
+  }
   if(rig.close)(rig.mesh.geometry===rig.close?rig.standard:rig.close).dispose()
  })
  let shade=mesh(g,new T.CircleGeometry(.54,16),0x173c36,0,.128,0)
  shade.rotation.x=-pi/2;shade.material.transparent=true;shade.material.opacity=.2;shade.material.depthWrite=false
+ return {g,rig}
+}
+function characterDetail(v){
+ const range=v.g.position.distanceToSquared(cam.position)
+ const small=range>(software?49:compact&&style<2?196:625)
+ const refined=style===3&&range<625
+ dress(v.rig.mesh,refined)
+ if(!v.rig.close&&(!compact||style>=2||software)){
+  const high=makeCrew(v.rig.look,!software).mesh
+  v.rig.close=high.geometry
+  high.material.dispose();high.skeleton.dispose()
+ }
+ if(v.rig.close){
+  const closeLimit=compact&&style<2&&!software?0:(v.rig.mesh.geometry===v.rig.close?7:6)*(style===3?2:1)
+  v.rig.mesh.geometry=range<closeLimit**2&&(software||scale>.62)?v.rig.close:v.rig.standard
+ }
+ const body=v.rig.mesh.geometry
+ body.setDrawRange(0,small?body.userData.distantCount:Infinity)
+}
+function avatar(k,a,i){
+ const {g,rig}=character(a.look||profiles[i%5][2])
  const tag=document.createElement('div')
  tag.className='nameTag';tag.textContent=a.name;tag.hidden=true
  $('#labels').appendChild(tag)
@@ -904,6 +1021,9 @@ function showGuide(){
 let lastFrame=0,raf,flashTime=0,shooting=false
 function flash(s){$('#flash').textContent=s;flashTime=performance.now()+850}
 function start(){
+ if(software&&!nativeSize&&style>=2)setMode(1)
+ scale=software?.33:1
+ cam.fov=70;resize()
  try{if(!renderer)init()}catch(e){console.error(e);leave('3D graphics unavailable. Enable WebGL and try again.');return}
  modal.close();main.hidden=$('nav').hidden=$('#place').hidden=true;hud.hidden=renderer.domElement.hidden=false;$('#touch').hidden=!touch
  ride=null;held.visible=true;ladderButton.hidden=true;contact=false;duck=air=swing=0;crouch=false;lastHud='';$('#duck').textContent='Crouch';playing=true;lastRound=game.end;paused=false;keys={};shots=[];hits=[];pitch=vy=cool=0;signature=''
@@ -926,7 +1046,7 @@ function start(){
  updateHealth(0)
  if(!warmed){
  // Wait once for uploads and shader compilation before the timed round.
- renderer.render(scene,cam)
+ drawScene(performance.now())
  const gl=renderer.getContext?.()
  if(gl)gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4))
  warmed=true
@@ -934,7 +1054,7 @@ function start(){
  if(solo)game.end=time()+duration()+3000
  if(game.end-time()>duration())showGuide()
  else{guide.hidden=true;guideUntil=0}
- sampleAt=performance.now();samples=0;fpsLabel.textContent=''
+ startMeter();fpsLabel.textContent=''
  freeLook=false;lastFrame=performance.now();raf=requestAnimationFrame(frame)
 }
 function stop(){
@@ -960,6 +1080,14 @@ function pause(){
  if(!playing||paused)return
  paused=true;freeLook=false;shooting=false;keys={};document.exitPointerLock?.()
  popup('<h2>'+(solo?'Practice':'Room '+code)+'</h2><div class="list">'+standings()+'</div><p>Round timer is running.</p>'+(solo?'':'<button id="invite">Copy invite link</button>')+'<button class="gold" id="resume">Resume</button><button id="quit">Leave Round</button>')
+ $('#resume').insertAdjacentHTML('beforebegin','<button id="changeMode" class="plain"></button>')
+ const toggle=$('#changeMode')
+ const describe=()=>toggle.textContent='Graphics · '+styles[style]+'  ⇄'
+ describe();toggle.onclick=async()=>{toggle.textContent='Loading…';await setMode(((pendingMode??style)+1)%styles.length);describe()}
+ toggle.insertAdjacentHTML('afterend','<button class="plain" id="resolution"></button>')
+ const quality=$('#resolution')
+ const sizeText=()=>quality.textContent=(nativeSize?'Native':'Auto')+' · '+renderer.domElement.width+' × '+renderer.domElement.height+'  ⇄'
+ sizeText();quality.onclick=()=>{$('#density').click();sizeText()}
  if(!solo)$('#invite').onclick=copyInvite
  $('#resume').onclick=()=>{modal.close();paused=false;lock()};$('#quit').onclick=()=>leave()
 }
@@ -1273,14 +1401,7 @@ function frame(now){
  const speed=dt>0?v.travel.length()*factor/dt:0
  v.travel.normalize().applyAxisAngle(up,-v.g.rotation.y)
  v.g.position.lerp(goal,factor)
- const range=v.g.position.distanceToSquared(cam.position)
- const small=range>(software?49:625)
- if(v.rig.close){
-  const closeLimit=v.rig.mesh.geometry===v.rig.close?7:6
-  v.rig.mesh.geometry=range<closeLimit**2&&(software||scale>.62)?v.rig.close:v.rig.standard
- }
- const body=v.rig.mesh.geometry
- body.setDrawRange(0,small?body.userData.distantCount:Infinity)
+ characterDetail(v)
  const feet=v.g.position.y,roof=onDeck(v.g.position.x,v.g.position.z)&&feet>deck-.3
  pose(v.rig,dt,t,speed,v.duck,Math.max(0,feet-(roof?deck:footing(v.g.position.x,v.g.position.z))),v.travel.x,v.travel.z)
  if(!roof&&feet>.05&&feet<deck&&nearby(v.g.position,false)){
@@ -1306,10 +1427,233 @@ function frame(now){
  v.tag.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,-100%)'
  }
  }
+ for(let s=0;s<5;s++)physics(dt/5)
+ drawScene(now);raf=requestAnimationFrame(frame)
+}
+
+// Graphics lab. The comparison shares one camera, simulation and set of colliders.
+let viewing=false,style=1,pendingMode=null,modeTicket=0,nativeSize=false,studyTextures,applyStyle,labFrame,viewIndex=0
+const styles=['Classic','Balanced','Realistic','Ultra']
+const views=[
+ ['Central quad',[-.38,1.60,7.05],[.22,2.6,-9]],
+ ['East Hall',[20.6,1.65,2.42],[29.8,1.94,-3.6]],
+ ['Studio gardens',[-1.55,1.55,3.12],[-8.1,1.83,6.2]],
+ ['Broadcast roof',[31.4,6.725,1.47],[3,.2,-1]],
+ ['South drive',[-7,1.65,23.8],[5,2.9,16]],
+ ['Autumn walk',[-26.9,1.55,-.65],[-16,4.2,-6.1]]
+]
+const lab=$('#lab')
+// A first-person view plus seven local rigs represents a full room's
+// rendering work. These actors never join the network simulation.
+function createTeam(){
+ const lanes=[[-4.3,.15,.76,0],[4.3,.15,.76,0],[-2.15,-.74,.67,0],[2.15,-.74,.67,0],
+  [-.8,-3.3,0,1.28],[.8,-3.3,0,1.28],[0,1.43,1.07,0]]
+ const people=lanes.map((_,i)=>{
+  const look=profiles[i%5][2].slice()
+  if(i>=5)look[0]=i===5?0:1
+  const actor=character(look)
+  actor.rig.phase=1.42*i
+  return actor
+ })
+ let previous=0
+ return {
+  advance(elapsed){
+   const t=elapsed/1000,dt=Math.min(.07,Math.max(0,t-previous));previous=t
+   cam.position.set(Math.sin(.9*t)*.8,1.64+.035*Math.cos(7*t),6.93+.32*Math.sin(t))
+   cam.lookAt(Math.sin(1.23*t)*.87,1.23,-2.9)
+   people.forEach((v,i)=>{
+    const [x,z,sx,sz]=lanes[i],a=2.35*t+i*2.1
+    const step=Math.sin(a),speed=Math.cos(a)*2.35
+    v.g.position.set(x+sx*step,0,z+sz*step)
+    v.g.rotation.y=-x*.12
+    const action=(t+.45*i)%3.4
+    if(action<.55)v.rig.throwing=.55-action
+    pose(v.rig,dt,t,Math.abs(speed)*(sx+sz),i%3===1&&action>2.72?1:0,0,
+     sx?Math.sign(speed):0,sz?Math.sign(speed):0)
+    characterDetail(v)
+   })
+  },
+  dispose(){for(const v of people)dispose(v.g)}
+ }
+}
+let sweepTest,showcase=null,crewIndex=0
+const crewButton=$('#crewView')
+function showCrew(i){
+ if(showcase)dispose(showcase.actor.g)
+ crewIndex=(i+profiles.length)%profiles.length
+ const [name,role,look]=profiles[crewIndex]
+ const actor=character(look)
+ actor.g.rotation.y=1.41
+ showcase={actor,last:performance.now()}
+ crewButton.setAttribute('aria-pressed','true')
+ crewButton.textContent='Campus'
+ $('#shot').textContent=name
+ $('#idx').textContent='0'+(crewIndex+1)+' / 0'+profiles.length
+ $('#caption').textContent=role
+ $('#tipText').textContent='Drag to rotate'
+ $('#previous').ariaLabel='Previous character';$('#next').ariaLabel='Next character'
+ cam.position.set(1.28,1.72,.36);cam.lookAt(0,1.714,0)
+ refresh()
+}
+function exitCrew(){
+ if(!showcase)return
+ dispose(showcase.actor.g);showcase=null
+ crewButton.setAttribute('aria-pressed','false')
+ crewButton.textContent='Crew'
+ $('#caption').textContent='Bristol Campus'
+ $('#tipText').textContent='Drag to look around'
+ $('#previous').ariaLabel='Previous viewpoint';$('#next').ariaLabel='Next viewpoint'
+ setView(viewIndex)
+}
+crewButton.onclick=()=>{
+ sweepTest.reset()
+ if(showcase)exitCrew();else showCrew(crewIndex)
+}
+let labUntil=0,needsSample=true
+document.addEventListener('visibilitychange',()=>{if(viewing&&!document.hidden){refresh();startMeter()}})
+function refresh(){needsSample=true;labUntil=performance.now()+3400}
+function setView(i){
+ refresh()
+ viewIndex=(i+views.length)%views.length
+ const [name,eye,focus]=views[viewIndex]
+ cam.position.fromArray(eye);cam.lookAt(...focus)
+ $('#shot').textContent=name
+ $('#idx').textContent='0'+(viewIndex+1)+' / 0'+views.length
+}
+function updateMeter(rate){
+ if(viewing&&rate)needsSample=false
+ const c=renderer.domElement
+ $('#meter').textContent=rate?Math.round(rate)+' FPS':'— FPS'
+ $('#meter').classList.toggle('slow',!!rate&&rate<30)
+ $('#pixels').textContent=c.width+' × '+c.height
+}
+function drawScene(now){
+ if(compact&&style<=1){
+  cam.updateMatrixWorld()
+  visibleArea.setFromProjectionMatrix(viewMatrix.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+  for(const shell of compactSectors)shell.visible=visibleArea.intersectsBox(shell.geometry.boundingBox)
+ }
  for(const geo of scenery){
  const distant=cam.position.distanceToSquared(geo.boundingSphere.center)>18*18
  geo.setDrawRange(0,distant?geo.userData.distantCount:Infinity)
  }
- for(let s=0;s<5;s++)physics(dt/5)
- renderer.render(scene,cam);raf=requestAnimationFrame(frame)
+ if(style===3)applyStyle.draw(now,playing||!!showcase||!!sweepTest?.withCrew,nativeSize||scale>=.8,!!showcase)
+ else renderer.render(scene,cam)
 }
+async function setMode(mode){
+ const ticket=++modeTicket
+ sweepTest?.reset()
+ const status=$('#assetStatus')
+ pendingMode=null;status.hidden=true
+ if(!studyTextures.ready(mode)){
+  pendingMode=mode
+  status.textContent='Loading '+styles[mode]+'…';status.hidden=false
+  try{await studyTextures.prepare(mode)}
+  catch(e){
+   if(ticket!==modeTicket)return
+   console.warn('Preset unavailable',e)
+   status.textContent=styles[mode]+' could not load. Using Balanced.'
+   mode=1
+  }
+  if(ticket!==modeTicket)return
+  if(mode!==1)status.hidden=true
+  else setTimeout(()=>{if(ticket===modeTicket)status.hidden=true},4000)
+  pendingMode=null;sweepTest?.reset()
+ }
+ style=mode
+ applyStyle(mode)
+ showProp(index)
+ $('#ultra').setAttribute('aria-pressed',mode===3)
+ $('#high').setAttribute('aria-pressed',mode===2)
+ $('#mid').setAttribute('aria-pressed',mode===1)
+ $('#classic').setAttribute('aria-pressed',mode===0)
+ startMeter()
+ updateMeter();refresh()
+}
+function present(){
+ paused=false;viewing=true;main.hidden=$('nav').hidden=$('#place').hidden=true
+ renderer.domElement.hidden=lab.hidden=false
+ scale=software?.88:1
+ cam.fov=58;resize();setView(viewIndex);updateMeter()
+ startMeter()
+ function draw(now){
+  if(!viewing)return
+  sweepTest.advance(now)
+  if(now<labUntil||needsSample||sweepTest.active||(style===3||showcase)&&!software){
+   if(showcase){
+    const {actor,last}=showcase
+    characterDetail(actor)
+    pose(actor.rig,Math.min(.065,Math.max(0,(now-last)*.001)),now*.001)
+    showcase.last=now
+   }
+   sweepTest.beginGPU()
+   try{drawScene(now)}finally{sweepTest.endGPU()}
+   monitor(now)
+  }else{
+   // Stop drawing a stationary view. Leave the last FPS sample on screen.
+   sampleAt=now;samples=0
+  }
+  labFrame=requestAnimationFrame(draw)
+ }
+ labFrame=requestAnimationFrame(draw)
+}
+function closeLab(){
+ sweepTest?.reset();exitCrew()
+ viewing=false;cancelAnimationFrame(labFrame);lab.hidden=true
+ renderer.domElement.hidden=true
+ main.hidden=$('nav').hidden=$('#place').hidden=false
+}
+async function setup(){
+ try{
+  // Both hosts share the same optional high-resolution maps on Pages.
+  // Keep the base set local so Balanced also works without cross-site access.
+  const shared=location.hostname==='campus-toss-bristol.timothy-cronin554517.chatgpt.site'
+  studyTextures=await assets(shared?'https://grittymcduff.github.io/campus-toss/docs/':'')
+  init()
+  sweepTest=tour({lab,views,camera:cam,renderer,mode:()=>styles[style],select:setView,index:()=>viewIndex,createTeam,onStart:exitCrew,ready:()=>pendingMode===null})
+  await setMode(startPreset(profile))
+  closeLab()
+  $('#loading').hidden=true
+ }catch(e){
+  console.error(e)
+  $('#loading').textContent='Couldn’t load the campus. Check your connection and WebGL, then reload.'
+  return
+ }
+ $('#classic').onclick=()=>setMode(0)
+ $('#mid').onclick=()=>setMode(1)
+ $('#high').onclick=()=>setMode(2)
+ $('#ultra').onclick=()=>setMode(3)
+ const jump=step=>{sweepTest.reset();if(showcase)showCrew(crewIndex+step);else setView(viewIndex+step)}
+ $('#previous').onclick=()=>jump(-1)
+ $('#next').onclick=()=>jump(1)
+ $('#density').onclick=()=>{
+  sweepTest.reset()
+  nativeSize=!nativeSize
+  $('#density span').textContent=nativeSize?'Native':'Auto'
+  $('#density span').toggleAttribute('data-native',nativeSize)
+  resize();updateMeter();refresh();startMeter()
+ }
+ $('#practice').onclick=()=>{closeLab();enter('solo')}
+ $('#lobby').onclick=closeLab
+ $('#place').onclick=()=>{if(!game)present()}
+ addEventListener('keydown',e=>{
+  if(e.repeat||e.ctrlKey||e.altKey||e.metaKey||paused)return
+  if((viewing||playing)&&e.code==='KeyG')setMode(((pendingMode??style)+1)%styles.length)
+  if((viewing||playing)&&e.code==='KeyN')$('#density').click()
+  if(!viewing)return
+  if(e.code==='KeyB')sweepTest.start(e.shiftKey)
+  if(e.code==='KeyC')crewButton.click()
+  if(e.code==='Escape'){sweepTest.reset();exitCrew()}
+  if(e.code==='ArrowRight'||e.code==='ArrowLeft')jump(e.code==='ArrowRight'?1:-1)
+ })
+ const canvas=renderer.domElement
+ canvas.onpointerdown=e=>{if(viewing){sweepTest.reset();canvas.setPointerCapture(e.pointerId)}}
+ canvas.onpointermove=e=>{
+  if(!viewing||!canvas.hasPointerCapture(e.pointerId))return
+  refresh()
+  if(showcase){showcase.actor.g.rotation.y+=e.movementX*.012;return}
+  cam.rotation.y-=e.movementX*.003
+  cam.rotation.x=T.MathUtils.clamp(cam.rotation.x-e.movementY*.003,-1.36,1.36)
+ }
+}
+setup()

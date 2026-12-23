@@ -2,6 +2,68 @@ import worker from './dist/server/index.js'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {dress} from './tailoring.js'
+import {gpuTimer} from './timing.js'
+
+// GPU counters may be unavailable or invalidated by a clock change.
+assert.equal(gpuTimer({getExtension:()=>null}),null)
+{
+ let count=0,deleted=0,live=false,invalid=false,delayed=false
+ const ext={TIME_ELAPSED_EXT:0,QUERY_COUNTER_BITS_EXT:1,GPU_DISJOINT_EXT:2}
+ const testGL={
+  getExtension:()=>ext,getParameter:()=>invalid,CURRENT_QUERY:3,
+  QUERY_RESULT_AVAILABLE:4,QUERY_RESULT:5,
+  getQuery:(t,k)=>k===1?64:null,isContextLost:()=>false,
+  createQuery:()=>({ns:++count*1e6}),
+  getQueryParameter:(q,k)=>k===4?!delayed:q.ns,
+  beginQuery(){assert(!live);live=true},endQuery(){assert(live);live=false},
+  deleteQuery(){deleted++}
+ }
+ const sample=gpuTimer(testGL)
+ function frames(n){for(let i=0;i<n;i++){sample.begin();sample.end()}}
+ frames(48)
+ assert.equal(sample.result(),4.5)
+ invalid=true;assert.equal(sample.result(),null)
+ invalid=false;delayed=true;frames(72)
+ assert(count-deleted<=6)
+ sample.discard()
+ assert.equal(count,deleted)
+ console.log('Asynchronous GPU timing, invalidation and cancellation passed')
+}
+import {tourStats} from './tour.js'
+import {profileFor,startPreset,ratio,QualityControl} from './quality.js'
+for(const renderer of ['', 'ANGLE (Intel, Intel(R) Iris(R) Xe Graphics, D3D11)', 'Intel UHD 620','AMD Radeon(TM) Graphics','Microsoft Basic Render Driver','SwiftShader']){
+ assert.equal(startPreset(profileFor(renderer)),1)
+}
+assert.equal(startPreset(profileFor('ANGLE (NVIDIA, NVIDIA GeForce RTX 4070, D3D11)')),3)
+assert.equal(startPreset(profileFor('AMD Radeon RX 7800 XT')),3)
+assert.equal(profileFor('Google SwiftShader'),'software')
+assert.equal(ratio('standard',1920,1080,1.5,false,1),2/3)
+assert.equal(ratio('standard',1920,1080,1.5,true,.5),1.5)
+assert.equal(ratio('discrete',1920,1080,1,false,1),1)
+{
+ const control=new QualityControl('standard')
+ let settings={mode:3,scale:1}
+ function feed(n,fps,fraction){
+  for(let i=0;i<n;i++)settings=control.update(settings.mode,settings.scale,fps,fraction)
+ }
+ feed(1,20,1)
+ feed(20,60,0)
+ feed(12,30,0)
+ assert.deepEqual(settings,{mode:3,scale:1})
+ feed(2,55,.15)
+ assert(settings.scale<1)
+ feed(28,22,.94)
+ assert.deepEqual(settings,{mode:1,scale:.5})
+ feed(4,60,0)
+ assert.equal(settings.scale,.5)
+ feed(50,60,0)
+ assert.deepEqual(settings,{mode:1,scale:1})
+ console.log('GPU defaults, pixel budgets, stutter response, fallback and recovery passed')
+}
+const intervals=[...Array(95).fill(10),...Array(5).fill(50)]
+assert.deepEqual(tourStats(intervals),{fps:83,p95:10,slow:5})
+assert.deepEqual(tourStats([1000/30,50,10,10]),{fps:39,p95:50,slow:25})
 const db=new DatabaseSync(':memory:')
 db.exec(readFileSync('drizzle/0000_rooms.sql','utf8'))
 let queries=0;const DB={prepare:q=>({bind:(...args)=>({first:()=>{queries++;return db.prepare(q).get(...args)},run:()=>({meta:db.prepare(q).run(...args)})})})}
@@ -10,7 +72,7 @@ async function call(i,action,fields={},status=200){
 let req=new Request('https://test/sync',{method:'POST',body:JSON.stringify({modern:true,id:ids[i],code:'ABCDE',action,name:'Test'+i,shots:[],hits:[],...fields})})
 let r=await worker.fetch(req,{DB});assert.equal(r.status,status);return r.json()
 }
-for(let path of ['/','/game.js','/campus.webp','/title.woff2','/ui.woff2']){let r=await worker.fetch(new Request('https://test'+path),{DB});assert.equal(r.status,200);console.log(path,(await r.arrayBuffer()).byteLength)}
+for(let path of ['/','/game.js','/campus.webp','/title.woff2','/ui.woff2','/sky-lite.webp','/lightmap.webp']){let r=await worker.fetch(new Request('https://test'+path),{DB});assert.equal(r.status,200);console.log(path,(await r.arrayBuffer()).byteLength)}
 await call(0,'create')
 await call(1,'join')
 assert.equal((await call(1,'start')).end,0)
@@ -153,7 +215,34 @@ for(const [x,z,h] of [[42.8,7,1],[-44.6,-13,1.7],[38.8,8.91,2],[27,34.4,2.6],[32
 console.log('Map area, six cars, mantle routes and solid cover passed')
 
 // Changing detail levels must not shift an animated joint or its attachment.
-import {makeCrew,profiles,pose} from './crew.js'
+import {Color} from 'three'
+import {makeCrew,profiles,pose,skinColors} from './crew.js'
+function checkFaceAndCollar(geometry,tone){
+ const {position:p,color,finishIDIn:kind,skinIndex,skinWeight}=geometry.attributes
+ const skin=new Color(skinColors[tone])
+ // Skin at the nose may be shaded, but cannot pick up a different pigment.
+ let nose=0,seam=0
+ const cloth=new Set()
+ function vertexKey(i){
+  return [p.getX(i),p.getY(i),p.getZ(i),skinIndex.getX(i),skinWeight.getX(i)].join(',')
+ }
+ for(let i=0;i<p.count;i++){
+  const x=Math.abs(p.getX(i)),y=p.getY(i),z=p.getZ(i)
+  if(kind.getX(i)===1 && y>1.59 && y<1.71)cloth.add(vertexKey(i))
+  if(kind.getX(i)!==2)continue
+  if(x<.026&&y>1.873&&y<1.902&&z>.15){
+   nose++
+   assert(Math.abs(color.getY(i)*skin.r/(color.getX(i)*skin.g)-1)<.03)
+   assert(Math.abs(color.getZ(i)*skin.r/(color.getX(i)*skin.b)-1)<.03)
+  }
+  // Same position and bone weights keep both sides joined in motion.
+  if(x<.095 && y>1.59 && y<1.71){
+   seam++
+   assert(cloth.has(vertexKey(i)))
+  }
+ }
+ assert(nose>0 && seam>=6)
+}
 for(const [name,,look] of profiles){
  const [game,studio]=[false,true].map(level=>makeCrew(look,level))
  const far=makeCrew(look,false,true)
@@ -164,6 +253,16 @@ for(const [name,,look] of profiles){
  for(const a of Object.values(detailed.attributes))assert(a.array.every(Number.isFinite))
  assert.equal(game.mesh.skeleton.bones.length,15)
  for(const rig of [game,studio,far]){
+  const mesh=rig.mesh,original=mesh.material
+  checkFaceAndCollar(mesh.geometry,look[1])
+  const codes=mesh.geometry.getAttribute('finishIDIn')
+  assert.equal(codes.count,mesh.geometry.getAttribute('position').count)
+  assert(codes.array.includes(1)&&codes.array.includes(2)&&codes.array.includes(3)&&codes.array.includes(4))
+  dress(mesh,true)
+  assert(mesh.receiveShadow&&mesh.material!==original)
+  pose(rig,.02,1.4)
+  assert(mesh.material.userData.blink.value>=0&&mesh.material.userData.blink.value<=1)
+  dress(mesh,false);assert.equal(mesh.material,original)
   rig.throwing=.55
   pose(rig,.04,1.5,5,1,0,.25,.75)
   rig.mesh.updateMatrixWorld(true)

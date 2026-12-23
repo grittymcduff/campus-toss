@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><base href="./docs/"><title>Campus Toss</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><link rel="icon" href="data:,"><base href="./docs/"><title>Campus Toss • Bristol Campus</title>
 <style>
 @font-face{font-family:display;src:url(title.woff2)}@font-face{font-family:ui;src:url(ui.woff2)}
 *{box-sizing:border-box}body{margin:0;background:#50adf7 url(campus.webp) center/cover no-repeat fixed;color:white;font:16px ui,sans-serif;overflow:hidden;user-select:none;--ink:#0c2551;--gold:#ffce32}
@@ -87,8 +87,150 @@ kbd{font:15px ui,sans-serif;color:#0b2448;background:#f6fbff;box-shadow:0 3px #9
 #zoomCrew:hover{background:#123058}
 #zoomCrew[aria-pressed=true]{background:#ffcc39;color:#0b2447}
 @media(max-width:690px){#zoomCrew{top:5px;right:5px;height:25px;font-size:11px;padding:0 8px}}
+#loading{position:fixed;z-index:5;inset:0;background:#0a1a2a;display:grid;place-content:center;justify-items:center;gap:18px;color:white}
+#loading div{width:160px;height:3px;background:#394a5e;overflow:hidden}
+#loading div:after{display:block;content:"";background:#ffd043;height:100%;width:62%;animation:progress 1.2s alternate infinite ease-in-out}
+@keyframes progress{from{transform:translateX(-68%)}to{transform:translateX(125%)}}
+#lab{position:fixed;inset:0;pointer-events:none;--edge:clamp(20px,3vw,64px);display:flex;flex-direction:column;justify-content:space-between;padding:var(--edge);background:linear-gradient(#07122175,transparent 20%,transparent 62%,#071322c7);text-shadow:0 2px 8px #03132155}
+#lab button{pointer-events:auto;box-shadow:none;text-shadow:none;background:none;color:white;font:16px ui;border-radius:12px;padding:0 16px;height:46px;transition:background .16s}
+#lab button:hover{background:#ffffff28;transform:none}
+#lab button:focus-visible{outline:3px solid white}
+#lab .line,#lab .set,#lab .branding{display:flex;align-items:center;gap:12px}
+#lab .line{justify-content:space-between}
+#lab .set,#lab #lobby,#lab #density,#lab #practice{background:#091b31ed;border-radius:16px;padding:5px;gap:3px;border:1px solid #eff9ff40;box-shadow:0 5px 18px #03152a26;pointer-events:auto}
+#lab #lobby,#lab #density{padding:0 16px;height:48px;gap:10px;border-radius:13px}
+#lab #lobby:hover,#lab #density:hover{background:#183655}
+#lab #density{font-size:13px;gap:14px}
+#lab #density span{color:#bdcad9}
+#lab #density svg{width:16px}
+#lab #meter{color:#74f2be;font-variant-numeric:tabular-nums}
+#lab #meter.slow{color:#ffbd54}
+#lab #pixels{border-left:1px solid #ffffff48;padding-left:14px}
+#lab .branding{gap:18px}
+#lab strong,#loading strong{font:clamp(28px,3vw,48px)/1 display;transform:skew(-8deg);letter-spacing:-.01em}
+#lab em,#loading em{color:#ffd043;font-style:normal}
+#lab small,#loading small{font-size:12px;letter-spacing:2px;text-transform:uppercase}
+#lab .branding small{border-left:1px solid #ffffff82;padding:5px 0 5px 18px}
+#lab #shot{font:clamp(38px,4.6vw,84px)/1 display;display:block;text-transform:uppercase;margin:6px 0 18px}
+#lab #idx{color:#ffd043}
+#lab .set button[aria-pressed=true]{color:#0a203d;background:#ffcf3c}
+#lab #practice{background:#ffcf3c;color:#0b1d36;padding:0 24px;height:56px;font-size:18px;gap:12px}
+#lab #practice svg{fill:currentColor;width:18px}
+#lab .tip{display:flex;gap:8px;align-items:center;font-size:14px}
+#lab .tip svg{width:18px}
+#lab .set .arr{width:46px;padding:0}
+#lab .set .arr svg{width:20px}
+#lab .bank{display:flex;align-items:center;gap:12px}
+#lab .bottom{align-items:flex-end}
+body:has(#lab:not([hidden]))>canvas{cursor:grab}
+body:has(#lab:not([hidden]))>canvas:active{cursor:grabbing}
+#place{cursor:pointer}
+@media(max-height:620px){#place{display:flex;left:auto;right:26px;top:83px;height:36px;font-size:14px}}
+@media(max-width:370px){#place svg{display:none}nav,.pill{gap:6px}nav button,.pill{padding:0 8px}}
+@media(max-width:450px) and (max-height:620px){#place{top:14px;left:12px;right:auto;height:45px;font-size:13px}}
+@media(max-width:900px){
+ #lab .branding small,#lab #pixels,#lab .tip{display:none}
+ #lab .bottom{align-items:stretch;flex-direction:column}
+ #lab .bottom .bank{justify-content:space-between}
+ #lab #shot{margin-bottom:5px}
+ #lab #density,#lab #lobby{padding:0 10px;gap:6px;height:40px;font-size:13px}
+}
+@media(max-width:560px){
+ #lab{--edge:15px}
+ #lab .bank,#lab .line{gap:6px}
+ #lab strong{font-size:23px}
+ #lab #lobby svg,#lab #density svg{display:none}
+ #lab #density{font-size:11px}
+ #lab .set button,#lab #practice{font-size:13px;padding:0 10px;height:36px;gap:5px}
+ #lab .set .arr{width:32px}
+ #lab #practice{height:48px;flex-grow:1}
+ #lab .set{border-radius:14px;padding:4px}
+ #lab .mode{flex:1}
+ #lab .mode button{flex:1}
+ #lab .bottom .bank{flex-wrap:wrap}
+ #lab .mode{min-width:100%}
+ #lab #practice{height:43px}
+}
+@media(max-width:900px){#fps{top:78px;left:12px;font-size:12px}}
+@media(max-height:490px){dialog:has(#resolution){max-height:93dvh;overflow:auto;gap:10px}}
+@media(max-width:1060px){#lab .tip{display:none}}
+@media(max-width:755px){#lab .bottom .bank{flex-wrap:wrap}#lab .mode{flex:1}#lab .mode button{padding:0 9px;flex:1;font-size:14px}}
+@media(max-width:400px){#lab .mode button{font-size:12px;padding:0 6px}}
+#lab #test,#lab #result{background:#091b31ed;border-radius:13px;border:1px solid #eff9ff40;box-shadow:0 5px 18px #03152a26;pointer-events:auto}
+#lab #test{height:48px;color:white;font-size:14px;gap:7px}
+#lab #test svg{color:#ffd043}
+#lab #test:hover{background:#183655}
+#lab #test[aria-pressed=true]{border-color:#ffcf3c}
+#lab #result{position:absolute;top:calc(var(--edge) + 60px);right:var(--edge);display:flex;align-items:center;padding:4px 4px 4px 16px;gap:8px;font-size:14px;font-variant-numeric:tabular-nums;max-width:calc(100% - var(--edge)*2)}
+#lab #result button{height:30px;width:30px;font-size:20px;padding:0;color:#ffcf3c}
+@media(max-width:900px){#lab #test{height:40px;padding:0 10px;font-size:13px}}
+@media(max-width:605px){#lab #test svg,#lab #lobby svg{display:none}#lab #test,#lab #density,#lab #lobby{padding:0 8px;font-size:11px}#lab #result{top:65px;font-size:12px}}
+@media(max-width:420px){#lab #density span{display:none}#lab #density svg{display:block;width:13px}#lab #density{padding:0 6px}#lab strong{font-size:20px}#lab #density:has(span[data-native]){border-color:var(--gold)}}
+@media(max-width:360px){#lab .line,#lab .bank{gap:4px}#lab{--edge:9px}#lab #test,#lab #density,#lab #lobby{padding:0 5px}#lab strong{font-size:17px}}
+#assetStatus{position:fixed;top:21%;left:50%;transform:translateX(-50%);border-radius:14px;background:#091b31ed;color:#fff;padding:12px 20px;z-index:4;text-align:center;font-size:15px;pointer-events:none}
+#lab #teamTest{font-size:14px;background:#091b31ed;height:48px;border-radius:13px;border:1px solid #eff9ff40;gap:7px}
+#lab #teamTest:hover{background:#183655}
+#lab #teamTest svg{color:#ffd043}
+#lab #teamTest[aria-pressed=true]{border-color:#ffcf3c}
+#lab #result span{user-select:text}#lab #result #dismiss{flex:none}
+#lab #result #copyResult{flex:none;width:auto;font-size:13px;padding:0 9px;background:#ffffff14}
+@media(max-width:1120px){#lab .branding small{display:none}}
+@media(max-width:900px){#lab #teamTest{font-size:13px;height:40px;padding:0 10px}}
+@media(max-width:755px){
+ #lab #teamTest svg,#lab #test svg,#lab #density svg,#lab #lobby svg{display:none}
+ #lab #teamTest,#lab #test,#lab #density,#lab #lobby{font-size:12px;padding:0 8px}
+ #lab .bank{gap:6px}
+ #lab strong{font-size:22px}
+}
+@media(max-width:605px){
+ #lab .line:first-child{position:relative}
+ #lab .line:first-child .bank{margin-top:46px;gap:6px;width:100%}
+ #lab .line:first-child .branding{position:absolute;top:8px;left:0}
+ #lab #lobby{position:absolute;right:0;top:0;height:36px}
+ #lab #teamTest,#lab #test,#lab #density{flex:1;white-space:nowrap;height:36px;font-size:12px}
+ #lab #result{top:calc(var(--edge) + 89px);padding:5px 4px 5px 10px;gap:2px}
+ #lab #density span{display:inline}
+ #lab #test svg,#lab #teamTest svg{display:block;width:15px}
+}
+@media(max-width:385px),(max-height:470px) and (max-width:605px){#lab #test svg,#lab #teamTest svg{display:none}#lab #test,#lab #teamTest,#lab #density{padding:0 3px;font-size:11px}}
+#lab #crewView{min-width:83px;padding:0 10px}
+#lab #caption{letter-spacing:1.55px}
+@media(max-width:1160px){#lab .tip{display:none}}
+@media(max-width:605px){#lab #caption,#lab #idx{letter-spacing:1px;font-size:10px}#lab #crewView{min-width:65px}}
 </style>
+<div id="assetStatus" hidden role="status"></div>
+<div id="loading"><strong>CAMPUS <em>TOSS</em></strong><div></div><small>Lighting the campus</small></div>
+<div id="lab" hidden>
+ <div class="line">
+  <div class="branding"><strong>CAMPUS <em>TOSS</em></strong><small>Graphics lab</small></div>
+  <div class="bank">
+   <button id="test" title="Run a 12-second camera tour at this resolution (B)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 18a10 10 0 1 1 18 0M12 14l4-6M5 13h1M8 7l1 1M18 13h1"/><circle cx="12" cy="15" r="1.4"/></svg><span>Test FPS</span></button>
+   <button id="teamTest" title="Test with seven animated players for 12 seconds (Shift + B)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 21v-2c0-6 14-6 14 0v2m1-10a4 4 0 0 0 0-8m5 18v-2q0-4-4-5"/><circle cx="9" cy="7" r="4"/></svg><span>Team test</span></button>
+   <button id="density" title="Auto adjusts resolution and can lower the preset during play. Native locks the preset (N)."><b id="meter"></b><div id="pixels"></div><span>Auto</span><svg viewBox="0 0 24 24"><path d="M3 8h13m4 0h1M3 16h3m4 0h11M17 5v6m-10 2v6"/></svg></button>
+   <button id="lobby">Lobby <svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+  </div>
+ </div>
+ <div id="result" hidden><span role="status"></span><button id="copyResult" title="Copy the benchmark summary" hidden>Copy</button><button id="dismiss" aria-label="Close test" title="Close test">×</button></div>
+ <div class="line bottom">
+  <div><small><b id="idx"></b> &nbsp; · &nbsp; <span id="caption">Bristol Campus</span></small><div id="shot"></div>
+  <div class="bank">
+   <div class="set">
+    <button class="arr" id="previous" aria-label="Previous viewpoint"><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button id="crewView" aria-pressed="false" title="Toggle campus and crew (C)">Crew</button>
+    <button class="arr" id="next" aria-label="Next viewpoint"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+   </div>
+   <div class="tip"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 7v3"/></svg><span id="tipText">Drag to look around</span></div>
+  </div></div>
+  <div class="bank">
+   <div class="set mode" title="Toggle graphics with G">
+    <button id="classic">Classic</button><button id="mid" title="Baked shadows and lightweight trees for integrated graphics">Balanced</button><button id="high">Realistic</button><button id="ultra">Ultra</button>
+   </div>
+   <button id="practice"><svg viewBox="0 0 24 24"><path d="M6 3v18l14-9z"/></svg>Play solo</button>
+  </div>
+ </div>
+</div>
+
 <main><h1>CAMPUS<span>TOSS</span></h1><section></section></main>
-<div class="pill" id="place"></div><nav><button id="help">How to play</button><button id="sound" aria-label="Toggle sound"></button></nav>
+<button class="pill" id="place"></button><nav><button id="help">How to play</button><button id="sound" aria-label="Toggle sound"></button></nav>
 <div id="hud" hidden><div id="labels"></div><div id="fps"></div><div id="guide" hidden></div><div id="life" role="meter" aria-label="Health" aria-valuemin="0" aria-valuemax="100"></div><div id="bar"></div><div id="cross">+</div><div id="flash"></div><div id="hint"></div><button id="ladder" hidden>Climb to roof</button><div id="items"></div><button id="pause" aria-label="Pause menu"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button><div id="touch" hidden><button id="stick">Move</button><div class="actions"><button id="duck">Crouch</button><button id="melee">Swing</button></div><button class="gold" id="throw">Toss</button></div></div>
-<dialog></dialog><script type=module src="game.js"></script></html>
+<dialog></dialog><script type=module src="game.js?v=campus-lighting-1"></script></html>

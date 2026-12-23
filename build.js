@@ -4,7 +4,7 @@ await build({entryPoints:['game.js'],bundle:true,minify:true,outfile:'public/gam
 mkdirSync('dist/server',{recursive:true})
 cpSync('drizzle','dist/drizzle',{recursive:true})
 let files={}
-for(let f of readdirSync('public'))files['/'+f]=[({html:'text/html',js:'text/javascript',webp:'image/webp',woff2:'font/woff2'})[f.split('.').pop()]||'text/plain',readFileSync('public/'+f,'base64')]
+for(let f of readdirSync('public'))files['/'+f]=[({html:'text/html',js:'text/javascript',jpg:'image/jpeg',hdr:'application/octet-stream',webp:'image/webp',woff2:'font/woff2'})[f.split('.').pop()]||'text/plain',readFileSync('public/'+f,'base64')]
 const server=await build({entryPoints:['server.js'],bundle:true,format:'esm',write:false})
 writeFileSync('dist/server/index.js',server.outputFiles[0].text+`
 const files=${JSON.stringify(files)}

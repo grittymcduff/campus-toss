@@ -16,7 +16,7 @@ export function makeCrew(look,detail=false,distant=false){
  const skin=skinColors[tone],cloth=uniform[shirt],hair=['#422729','#281922','#241b23','#45302a','#301f2a'][role]
  const pants=['#1c2940','#323844','#c6ad85','#755941','#213853'][role],shoe=['#f1eee0','#454859','#354357','#513927','#292d39'][role]
  const ink='#172135',ivory='#fff4df',accent='#49bfc2',metal='#b5c7cf',lining=vest?'#9da5b0':jacket?'#192838':cloth
- const bones=[],coords=[],ids=[],weights=[],colors=[],points=[],indices=[]
+ const bones=[],coords=[],ids=[],weights=[],finishes=[],colors=[],points=[],indices=[]
  const steps=detail?28:10
  function bone(name,parent,x,y,z=0){
   const b=new T.Bone(),p=new V(x,y,z)
@@ -28,6 +28,7 @@ export function makeCrew(look,detail=false,distant=false){
  const baseColor=new T.Color()
  function vertex(x,y,z,c,b,shade=1){
   points.push(x,y,z)
+  finishes.push(finishMap.get(c)??0)
   baseColor.set(c).multiplyScalar(shade)
   colors.push(baseColor.r,baseColor.g,baseColor.b)
   const [a,d,w]=typeof b==='function'?b(y):[b,b,0]
@@ -38,7 +39,7 @@ export function makeCrew(look,detail=false,distant=false){
  }
  // Closed, shaped elliptical sections. Each row is height, half width,
  // half depth, optional centre offsets and an ambient shading multiplier.
- function form(b,c,x,z,rows,n=steps){
+ function form(b,c,x,z,rows,n=steps,{angles,open=false}={}){
   // Refine curves between the authored rings without moving seam edges.
   if(!detail&&rows.length>2&&rows[0][0]>.1&&rows.at(-1)[0]<1.75){
    // Preserve seams and joint rings while dropping shallow sub-pixel folds.
@@ -61,7 +62,7 @@ export function makeCrew(look,detail=false,distant=false){
   for(let k=0;k<rows.length;k++){
    let [y,rx,rz,dx=0,dz=0,light=1]=rows[k]
    for(let j=0;j<n;j++){
-    const a=2*pi*j/n,m=Math.cos(a)
+    const a=angles?angles[j]:2*pi*j/n,m=Math.cos(a)
     vertex(x+dx+rx*Math.sin(a),y,z+dz+rz*m,c,b,light*(.92+.08*m))
     if(k){
      let p=first+(k-1)*n+j,q=first+(k-1)*n+(j+1)%n
@@ -70,7 +71,7 @@ export function makeCrew(look,detail=false,distant=false){
    }
   }
   // Duplicate flat caps so their normals do not crease the curved surface.
-  for(const side of [0,1]){
+  for(const side of open?[0]:[0,1]){
    const start=first+side*(rows.length-1)*n,cap=points.length/3
    for(let j=0;j<n;j++){
     let t=(start+j)*3
@@ -78,6 +79,7 @@ export function makeCrew(look,detail=false,distant=false){
    }
    for(let j=1;j<n-1;j++)indices.push(cap,cap+j+1-side,cap+j+side)
   }
+  if(open)return {start:first+(rows.length-1)*n,count:n}
  }
  const trimIndices=[]
  function add(b,c,geo,x,y,z,rz=0,rx=0,ry=0){
@@ -105,46 +107,158 @@ export function makeCrew(look,detail=false,distant=false){
   }
  }
  const waist=slim?.173:.207,shoulder=slim?.216:.25
+ const warm=new T.Color(skin)
+ const lip=warm.clone().multiply(new T.Color('#d16c66'))
+ const blush=warm.clone().multiply(new T.Color('#faad97'))
+ const hairLight=new T.Color(hair).multiplyScalar(role===2?1.42:1.84)
+ const iris=['#68442e','#542e22','#40251d','#335969','#64382b'][role]
+ const finishMap=new Map()
+ for(const [id,set] of [[1,[cloth,pants,lining,ink,shoe]],[2,[skin,lip,blush]],[3,[hair,hairLight]],
+  [4,[iris,'#fffbef','#20161d','#130e19','#ffffff']],[5,[metal,'#f5b752','#bca27b','#171728']]]){
+  for(const c of set)finishMap.set(c,id)
+ }
  const spine=blend(chest,root,1.13,.131)
  // Tailored layers, collar, rolled cuffs and badge.
  form(root,pants,0,0,[[.882,.063,.059,0,0,.69],[.917,.141,.096],[.979,.198,.121],[1.035,.207,.137],[1.095,waist,.131]])
  let hem=jacket?.926:vest?1.005:tech?1.093:1.014
- form(spine,cloth,0,0,[[hem,jacket?.249:waist+.035,jacket?.182:.16,0,0,.63],[hem+.019,jacket?.251:waist+.034,jacket?.18:.161],[hem+.041,jacket?.249:waist+.03,jacket?.179:.154],[1.145,waist+.007,.142],[1.208,waist+.004,.144],[1.24,waist,.14],[1.395,shoulder-.011,.159],[1.5,shoulder+.015,.166],[1.587,shoulder+.013,.143],[1.633,shoulder-.008,.122],[1.674,.165,.102],[1.71,.09,.086]])
- form(head,skin,0,0,[[1.653,.09,.087,0,0,.55],[1.783,.076,.079,0,0,.74],[1.85,.09,.087]])
- form(chest,lining,0,0,[[1.658,.117,.109],[1.681,.12,.115],[1.726,.101,.099]])
+ const yoke=form(spine,cloth,0,0,[[hem,jacket?.249:waist+.035,jacket?.182:.16,0,0,.63],[hem+.019,jacket?.251:waist+.034,jacket?.18:.161],[hem+.041,jacket?.249:waist+.03,jacket?.179:.154],[1.145,waist+.007,.142],[1.208,waist+.004,.144],[1.24,waist,.14],[1.395,shoulder-.011,.159],[1.5,shoulder+.015,.166],[1.56,shoulder+.014,.152]],detail?32:16,{open:true})
+ // Continue the shirt right to the neckline. The neck starts at that same
+ // rim, so there's no flat cap poking out from under the folded collar.
+ const scoop=role===4,opening=scoop?.055:tech?.106:.09
+ function ring(start,n,point,join=true){
+  const offset=points.length/3
+  for(let i=0;i<n;i++){
+   point(2*pi*i/n)
+   if(join){
+    const next=(i+1)%n
+    // Mirror the diagonals at the placket. A single winding direction
+    // across the dipped neckline makes one half bulge through the lapel.
+    if(i<n/2)indices.push(start+i,start+next,offset+next,start+i,offset+next,offset+i)
+    else indices.push(start+i,start+next,offset+i,start+next,offset+next,offset+i)
+   }
+  }
+  return offset
+ }
+ const {start,count}=yoke
+ // Carry the inset shirt up through the yoke without a jacket-colored seam.
+ const fabric=(x,z)=>(vest||jacket)&&z>0&&Math.abs(x)<(scoop?.128:.11)?lining:cloth
+ if(vest||jacket)for(let i=start;i<start+count;i++){
+  const k=i*3
+  if(fabric(points[k],points[k+2])===lining)baseColor.set(lining).toArray(colors,k)
+ }
+ const notch=a=>scoop?Math.max(0,Math.cos(a))**1.8:Math.max(0,1-Math.abs(Math.sin(a))/.72)*Math.max(0,Math.cos(a))
+ const rim=a=>[.09*Math.sin(a),1.701-opening*notch(a),.087*Math.cos(a)+.053*notch(a)]
+ let edge=start
+ for(const [w,y,d,drop] of [[shoulder-.009,1.63,.125,.48],[.165,1.671,.102,.8],[.09,1.701,.087,1]]){
+  edge=ring(edge,count,a=>{
+   const f=notch(a),u=w*Math.sin(a),front=Math.cos(a)
+   const c=fabric(u,front)
+   vertex(u,y-opening*drop*f,d*front+.053*drop*drop*f,c,chest,.98-.12*drop)
+  })
+ }
+ // Separate normals at the fabric edge, blended skin weights at the jaw.
+ const neck=blend(head,chest,1.748,.049)
+ edge=ring(edge,count,a=>vertex(...rim(a),skin,chest,.79),false)
+ for(const [y,w,d,shade] of [[1.724,.081,.078,.92],[1.768,.077,.078,.88],[1.821,.083,.082,.63]]){
+  edge=ring(edge,count,a=>vertex(w*Math.sin(a),y,d*Math.cos(a),skin,neck,shade))
+ }
+ // Each pair of points runs from the neckline to the outer edge of a
+ // folded leaf. A shallow rolled edge continues around the back.
+ if(scoop){
+  let band=0
+  for(const [k,shade] of [[1,1.04],[.34,1.24],[0,.66]]){
+   band=ring(band,count,a=>{
+    const [x,y,z]=rim(a)
+    vertex(x*(1.01+.19*k),y+.004-.016*k,z+(.002+.007*k)*Math.cos(a),lining,chest,shade)
+   },k!==1)
+  }
+ }else{
+  const leaf=vest||jacket?lining:cloth
+  const point=tech?1.55:1.571
+  const rows=[
+   [[.007,1.701-opening+.012,.145],[.067,point,.159]],
+   [[.033,1.666,.117],[.1,1.619,.136]],
+   [[.052,1.692,.089],[.116,1.65,.098]],
+   [[.077,1.705,.055],[.132,1.672,.05]],
+   [[.092,1.712,0],[.133,1.677,0]],
+   [[.079,1.714,-.049],[.115,1.672,-.058]],
+   [[.046,1.715,-.084],[.067,1.666,-.098]],
+   [[0,1.715,-.097],[0,1.664,-.11]]
+  ]
+  for(const side of [-1,1]){
+   const base=points.length/3
+   for(const [i,[inner,outer]] of rows.entries()){
+    for(const [j,t] of [0,.16,.72,1].entries()){
+     const [x,y,z]=inner.map((p,k)=>p+(outer[k]-p)*t)
+     const lift=Math.sin(pi*t)
+     vertex(side*x,y+.004*lift,z+Math.sign(z)*.005*lift,leaf,chest,[.93,1.38,1.25,1.12][j])
+     if(i&&j){
+      const q=base+4*i+j
+      if(side<0)indices.push(q-5,q-1,q,q-5,q,q-4)
+      else indices.push(q-5,q,q-1,q-5,q-4,q)
+     }
+    }
+   }
+   // The folded edge has a shallow, shaded underside. Duplicate its
+   // vertices to keep the face of the leaf smooth and the fold sharp.
+   if(!distant){
+    const border=[0,1,2,3,7,11,15,19,23,27,31]
+    for(const [i,k] of border.entries()){
+     const t=(base+k)*3, x=points[t],y=points[t+1],z=points[t+2]
+     const q=points.length/3
+     vertex(x,y,z,leaf,chest,.83)
+     vertex(.99*x,y-.004,z*.975,leaf,chest,.61)
+     if(i){
+      if(side>0)indices.push(q-2,q-1,q,q,q-1,q+1)
+      else indices.push(q-2,q,q-1,q,q+1,q-1)
+     }
+    }
+   }
+  }
+ }
  const contrast=new T.Color(cloth).multiplyScalar(1.42)
  const seam=new T.Color(cloth).multiplyScalar(.54)
+ finishMap.set(contrast,1);finishMap.set(seam,1)
  if(jacket||vest){
   for(const j of [-1,1]){
-   trim(spine,seam,[[j*.078,hem+.01,.172],[j*.06,1.146,.142],[j*.069,1.436,.167],[j*.102,1.641,.134]],.006)
+   trim(spine,seam,[[j*.078,hem+.01,.172],[j*.06,1.146,.142],[j*.069,1.436,.167],[j*.08,1.54,.146]],.006)
   }
  }else{
   for(const j of [-1,1])trim(chest,seam,[[0,1.584,-.148],[j*.115,1.589,-.132],[j*.209,1.584,-.095]],.004)
  }
  if(jacket||vest){
-  const panels=[[hem,.069,.188],[1.12,.055,.162],[1.28,.062,.158],[1.49,.078,.173],[1.604,.087,.154],[1.682,.093,.124]]
+  const panels=[[hem,.069,.188],[1.12,.055,.162],[1.28,.062,.158],[1.49,.078,.173],[1.56,.087,.1525]]
   for(let k=1;k<panels.length;k++){
    const [y,w,z]=panels[k-1],[h,u,v]=panels[k]
    patch(spine,lining,[[-w,y,z],[w,y,z],[u,h,v],[-u,h,v]])
   }
   if(jacket)for(let j of [-1,1]){
-   patch(chest,role===2?'#354963':'#b9bdc2',[[.087*j,1.697,.124],[.174*j,1.611,.137],[.128*j,1.577,.163],[.176*j,1.553,.153],[.055*j,1.272,.171]])
+   const lapel=shirt<8?contrast:role===2?'#354963':'#b9bdc2'
+   finishMap.set(lapel,1)
+   const v=(x,y,z)=>[j*x,y,z]
+   const fold=v(.08,1.594,.151),notch=v(.126,1.592,.134)
+   const inside=v(.073,1.475,.177),outside=v(.127,1.475,.156)
+   patch(chest,lapel,[v(.084,1.645,.124),v(.09,1.69,.059),v(.137,1.657,.094),v(.168,1.613,.11),notch,fold])
+   patch(chest,lapel,[fold,notch,v(.164,1.574,.13),outside,inside])
+   patch(chest,lapel,[inside,outside,v(.055,1.272,.171)])
    box(spine,cloth,.14*j,1.115,.121,.099,.045,.023,0,0,j*.53)
   }
  }else{
-  trim(spine,cloth,[[0,hem,.163],[0,1.22,.149],[0,1.5,.166],[0,1.63,.136]],.01)
-  for(let y of [1.12,1.22,1.33,1.44,1.55,1.63])orb(spine,ivory,0,y,y<1.27?.155:y>1.6?.14:.169,.007,.007,.006)
+  trim(spine,cloth,[[0,hem,.163],[0,1.22,.149],[0,1.5,.166],[0,1.597,.148]],.01)
+  for(let y of [1.12,1.22,1.33,1.44,1.55])orb(spine,ivory,0,y,y<1.27?.155:y>1.6?.14:.169,.007,.007,.006)
  }
  for(let j of [-1,1]){
-  if(role!==4)patch(chest,vest?metal:jacket?ink:contrast,[[j*.08,1.721,.105],[j*.142,1.645,.133],[j*.073,1.577,.165],[0,1.653,.15]])
-  trim(chest,ink,[[j*.107,1.696,.111],[j*.092,1.587,.17],[j*.064,1.47,.18],[j*.009,1.306,.169]],.009)
+  // Hide the end under the turned collar and let the strap rest against
+  // the lapel on the way down to the ID clip.
+  trim(chest,ink,[[j*.096,1.694,.027],[j*.103,1.674,scoop?.085:.072],
+   [j*.119,1.631,.126],[j*.102,1.57,.159],[j*.068,1.47,.184],[j*.009,1.306,.169]],.007)
   if(tech||vest||(!jacket&&j===-1)){
    let x=j*.139
    box(chest,seam,x,1.433,.145,.114,.118,.023,0,0,j*.42)
    box(chest,vest?ink:contrast,x,1.49,.155,.118,.031,.02,0,0,j*.42)
    orb(chest,metal,x,1.48,.168,.007,.007,.006)
    if(vest){
-    box(chest,metal,x,1.61,.119,.124,.026,.02,0,0,j*.42)
+    box(chest,metal,j*.151,1.601,.113,.096,.022,.015,0,0,j*.42)
     box(spine,ink,x,1.21,.114,.1,.123,.046,0,0,j*.58)
     if(j===-1)for(let m=0;m<3;m++)box(chest,['#d55634',ivory,'#258fc4'][m],x+m*.021,1.491,.17,.009,.061,.01)
    }
@@ -214,22 +328,31 @@ export function makeCrew(look,detail=false,distant=false){
  }
  // Facial planes narrow below the cheekbones. Offset the lower lip and chin
  // forward and shade the temples, sockets and jaw in the vertex colors.
- const jaw=[.123,.111,.133,.135,.115][role],warm=new T.Color(skin)
- const lip=warm.clone().multiply(new T.Color('#d16c66'))
- const blush=warm.clone().multiply(new T.Color('#faad97'))
+ const jaw=[.123,.111,.133,.135,.115][role]
+ // Concentrate a few additional meridians around the nose. Its bridge,
+ // tip and nostril wings all share vertices, normals and pigment with the face.
+ const around=distant?6:detail?36:14
+ const meridians=Array.from({length:around},(_,k)=>2*pi*k/around)
+ const extra=distant?[]:detail?[.034,.069,.112,.244]:[.105,.233]
+ for(const angle of extra)meridians.push(angle,2*pi-angle)
+ meridians.sort((a,b)=>a-b)
  const faceStart=points.length/3
  form(head,skin,0,0,[
  [1.759,.045,.057,0,.057,.66],[1.771,.072,.081,0,.045,.82],
- [1.803,jaw*.91,.105,0,.038,.94],[1.84,jaw,.121,0,.025],
- [1.879,.142,.14,0,.012],[1.902,.15,.147,0,.005],
- [1.927,.148,.146,0,.001],[1.962,.151,.151],[2.009,.148,.149],
- [2.06,.129,.13],[2.095,.094,.092],[2.112,.036,.045]],detail?36:14)
+ [1.803,jaw*.91,.105,0,.038,.94],[1.84,jaw,.122,0,.025],
+ ...(detail?[[1.863,.136,.134,0,.016],[1.873,.14,.138,0,.0134]]:[]),
+ [1.88,.143,.141,0,.011],[1.888,.146,.144,0,.008],[1.902,.149,.147,0,.004],
+ [1.927,.149,.146,0,.002],[1.962,.151,.151],[2.009,.148,.149],
+ [2.06,.129,.13],[2.095,.094,.092],[2.112,.036,.045]],meridians.length,{angles:meridians})
  for(let k=faceStart*3;k<points.length;k+=3){
   const x=Math.abs(points[k]),y=points[k+1],z=points[k+2]
   const spot=(u,v,w,h)=>Math.exp(-(((x-u)/w)**2+((y-v)/h)**2))
-  const cheek=spot(.087,1.881,.042,.029),socket=spot(.066,1.933,.046,.024)
+  const cheek=spot(.087,1.881,.042,.037),socket=spot(.066,1.933,.046,.024)
   if(z>.05){
-   points[k+2]+=.009*cheek-.009*socket+.005*spot(0,1.795,.05,.021)
+   const bridge=.008*spot(0,1.914,.017,.035)
+   const tip=.015*spot(0,1.889,.016,.0135)
+   const wing=.004*spot(.015,1.883,.010,.008)
+   points[k+2]+=bridge+tip+wing+.006*cheek-.008*socket+.005*spot(0,1.795,.05,.021)
    colors[k+1]*=1-.18*cheek;colors[k+2]*=1-.17*cheek
   }
   const beard=tech?.55*T.MathUtils.smoothstep(1.867+x*.33-y,0,.043):0
@@ -251,7 +374,7 @@ export function makeCrew(look,detail=false,distant=false){
   }
   add(b,c,tube,0,0,0)
  }
- const eyeY=1.924,iris=['#68442e','#542e22','#40251d','#335969','#64382b'][role]
+ const eyeY=1.924
  for(const j of [-1,1]){
   orb(head,skin,j*.146,1.895,.002,.028,.048,.033,0,0,true)
   if(detail)orb(head,blush,j*.156,1.897,.025,.013,.029,.009)
@@ -266,23 +389,18 @@ export function makeCrew(look,detail=false,distant=false){
   orb(head,'#ffffff',j*.061-.005,eyeY+.009,.155,.0055,.0055,.003)
   sweep(head,hair,[[j*.021,1.924,.148],[j*.04,1.943,.148],[j*.066,1.948,.136],[j*.093,1.941,.122],[j*(slim?.114:.106),1.93,.105]],slim?.005:.0036,.9)
   sweep(head,hair,[[j*.019,1.967,.154],[j*.04,1.971,.151],[j*.079,1.978,.133],[j*.106,1.965,.112]],slim?.007:.01,.66)
-  if(detail){
-   orb(head,blush,j*.014,1.882,.154,.011,.009,.009)
-   if(slim)orb(head,'#f5b752',j*.151,1.859,.024,.009,.01,.008)
-  }
+  if(detail&&slim)orb(head,'#f5b752',j*.151,1.859,.024,.009,.01,.008)
   if(glasses){
    trim(head,'#171728',[[j*.012,1.949,.172],[j*.02,1.898,.17],[j*.054,1.891,.164],[j*.102,1.899,.15],[j*.118,1.948,.143],[j*.071,1.955,.16],[j*.012,1.949,.172]],.0065)
    trim(head,ink,[[j*.116,1.944,.144],[j*.15,1.937,.08],[j*.15,1.933,0]],.006)
   }
  }
  if(glasses)box(head,ink,0,1.937,.171,.035,.01,.008)
- form(head,skin,0,.139,[[1.872,.008,.012,0,.012,.65],[1.882,.021,.019,0,.017,.96],[1.895,.017,.021,0,.016],[1.93,.01,.017],[1.953,.014,.013]],detail?16:7)
  // Curved smile with a recessed dark edge, lip and tooth line.
  sweep(head,lip,[[-.043,1.843,.14],[-.02,1.822,.148],[.01,1.819,.149],[.047,1.845,.139]],.007,.94)
  sweep(head,'#542329',[[-.048,1.844,.139],[-.023,1.836,.148],[.013,1.833,.15],[.041,1.842,.142],[.052,1.85,.136]],.012,.98)
  sweep(head,'#fff4e1',[[-.042,1.842,.145],[-.022,1.838,.155],[.012,1.836,.157],[.041,1.844,.146]],.0065,.94)
  // Skull-fitting hair shell with a low nape and cut-in temples.
- const hairLight=new T.Color(hair).multiplyScalar(role===2?1.42:1.84)
  const capStart=points.length/3,lon=detail?42:distant?8:14,lat=detail?13:distant?3:5
  for(let k=0;k<=lat;k++)for(let m=0;m<lon;m++){
   const a=m*2*pi/lon,f=Math.cos(a),v=k/lat
@@ -349,6 +467,7 @@ export function makeCrew(look,detail=false,distant=false){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ geo.setAttribute('finishIDIn',new T.Uint8BufferAttribute(finishes,1))
  geo.setAttribute('skinIndex',new T.Uint16BufferAttribute(ids,4))
  geo.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4))
  geo.userData.distantCount=indices.length
@@ -364,6 +483,11 @@ export function makeCrew(look,detail=false,distant=false){
 // Drive the skeleton in actor space. Blend walking, running and airborne poses,
 // then layer the upper body action on top without interrupting the gait.
 export function pose(r,dt,time,speed=0,duck=0,air=0,side=0,forward=1){
+ const blink=r.mesh.material.userData.blink
+ if(blink){
+  const cycle=(time+r.mesh.id*.239)%4.37
+  blink.value=1-T.MathUtils.smoothstep(Math.abs(cycle-.089),.006,.088)
+ }
  const ease=1-Math.exp(-14*dt),{root,chest,head}=r
  r.pace+=(Math.min(1,speed/5.4)-r.pace)*ease
  r.bend+=(duck-r.bend)*ease

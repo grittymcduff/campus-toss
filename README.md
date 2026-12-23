@@ -18,6 +18,16 @@ Each round starts at 100 HP. At close range, mouse hits cost 18 HP, football hit
 
 Choose Customize beside your name to update your shirt, skin tone, hair or accessories. Your browser saves your choices. Reopen the same room on the same browser and site to recover from a dropped connection. The server reserves your place through the round while the clock keeps running. Leaving explicitly releases your place. Rooms expire after 24 hours without activity.
 
+## Graphics and performance
+
+Open **Graphics lab** from the lobby to compare Classic, Balanced, Realistic and Ultra. Select **Crew** to rotate through the five characters. **Test FPS** runs the campus tour. **Team test** measures the local rendering load of seven animated players with a moving camera. It does not measure network latency.
+
+Recognized gaming GPUs start on Ultra. Other devices start on Balanced. Auto adjusts render resolution during play and can step down a preset to protect frame rate. Native locks the preset and uses the display pixel ratio up to 2. Press G to cycle presets or N to toggle Auto and Native. The pause menu also includes these controls.
+
+Both public links use GitHub Pages for the optional HDR sky and high-resolution maps. The original host includes the base set for Balanced and falls back to it when the larger files cannot load. The public room service and the database are shared across both links.
+
+[Texture and sky credits](public/credits.txt) · [CC0 license](https://polyhaven.com/license)
+
 ## Development
 
 Use Node.js 24 and npm. Run `npm ci`, then `npm run dev`. Open http://localhost:3000. The local server uses an in-memory SQLite database that resets on restart.
